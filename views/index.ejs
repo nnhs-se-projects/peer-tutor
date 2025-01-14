@@ -7,22 +7,11 @@
   <div class="indexTopBar">
     <img src="img/SE-GitHub-image.png" alt="Huskie Code Logo" />
     <h1>Peer Tutor Website</h1>
-    <a href="/createEntry" role="button">Create Entry</a>
-  </div>
-
-  <div class="entries">
-    <% for(let entry of entries) { %>
-    <div class="entry">
-      <div><%= entry.date %></div>
-      <div class="entryHabit"><%= entry.habit %></div>
-      <div class="entryContent"><%= entry.content %></div>
-      <div>
-        <a href="/editEntry/<%= entry.id %>" role="button" class="secondary">
-          Edit
-        </a>
-      </div>
-    </div>
-    <% } %>
+    <a href="/stuHome" role="button">Student</a>
+    <a href="/tutHome" role="button">Tutor</a>
+    <a href="/leadHome" role="button">Tutor leader</a>
+    <a href="/teachHome" role="button">Teacher</a>
+    <a href="/adminHome" role="button">Admin</a>
   </div>
 </main>
 
