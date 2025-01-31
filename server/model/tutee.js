@@ -3,6 +3,7 @@
  */
 
 const mongoose = require("mongoose");
+const sesh = require("./session");
 
 const schema = new mongoose.Schema({
   // tutee email
@@ -32,7 +33,7 @@ const schema = new mongoose.Schema({
   },
   // session history of tutee
   sessionHistory: {
-    type: [session],
+    type: [sesh],
     required: true,
   },
 });
