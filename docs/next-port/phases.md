@@ -1,0 +1,468 @@
+# Phases
+
+Each phase is one PR from `port/phase-N-…` into `next-port`. A phase is finished when all
+of these hold:
+
+- `npm run lint` and `npm run build` pass.
+- Every box in its **Done when** list has been checked by hand against the development
+  database.
+- The status table in [README.md](README.md#status) is updated.
+
+When comparing behavior, run the legacy app from `legacy/` alongside.
+
+Roles used in the checklists (View As covers most of them once phase 2 is done, but check
+each phase at least once with real accounts):
+- a **student** account (`@stu.naperville203.org`)
+- a **tutor** and a **lead** (student accounts whose role was changed)
+- a **teacher** account (`@naperville203.org`)
+- an **admin**
+- a **developer** (the teacher's own account)
+- a **personal Gmail** account, which must be refused
+
+Accounts can be moved between roles on the User roles page (phase 5), or directly in
+Atlas before then.
+
+---
+
+## Phase 0 — Scaffold
+
+**Goal:** a Next.js app at the repo root, configured exactly like the journal app, with
+the Express app preserved in `legacy/` and today's look in place.
+
+Tasks:
+1. `next-port` was created from `main` with these docs. Branch from it.
+2. `git mv` the Express app into `legacy/`:
+   - `server.js`, `server/`, `views/`, `assets/`, `scripts/`
+   - `package.json`, `package-lock.json`, `.eslintrc.json`, `.prettierrc`,
+     `.prettierignore`, `OAUTH_SETUP.md`
+
+   `cd legacy && npm install && npm start` must still run it, with `legacy/.env`, on port
+   8082. If it crashes on startup on Node 25 or newer, use Node 24: the school store's
+   legacy app needed it, because a dependency of `google-auth-library`
+   (`buffer-equal-constant-time`) uses `SlowBuffer`, which Node 25 removed.
+3. Add the journal's config files at the root and adjust the names:
+   - `package.json`: the same dependency versions, plus `nodemailer`,
+     `@types/nodemailer`, `exceljs` and `tsx`.
+   - `tsconfig.json`, `eslint.config.mjs`, `postcss.config.mjs`, `next.config.ts`,
+     `.gitignore`. Merge the `.gitignore`. Ignore `legacy/node_modules`, and change
+     `scripts/data/*` to `legacy/scripts/data/*` (student data must stay out of git).
+   - `AGENTS.md`, plus `CLAUDE.md` containing `@AGENTS.md`. As in the school store,
+     `AGENTS.md` adds a short "Peer tutoring port" section pointing to
+     `docs/next-port/README.md` and saying never to change files in `legacy/`.
+   - `.vscode/` (launch, settings, extensions) from the journal.
+   - Replace `.github/copilot-instructions.md` with a short pointer to `AGENTS.md` and
+     `docs/next-port/`.
+4. Copy `legacy/assets/img/peer-tutoring-logo.png` to `public/img/` and to `app/icon.png`.
+   Copy `huskieLeaderboardPic.png` to `public/img/huskie-leaderboard.png`.
+5. Create the root shell:
+   - `app/layout.tsx`, with the metadata template `'%s | NNHS Peer Tutoring'` and the
+     patterned background.
+   - `app/ui/global.css`, with Tailwind, the `@theme` tokens, the background class and
+     the crown animation (see [architecture.md](architecture.md#styling)).
+   - `app/ui/fonts.ts`, `app/ui/button.tsx` (from the journal), `app/ui/app-logo.tsx`.
+6. Add a placeholder `page.tsx` for every page in
+   [route-map.md](route-map.md#pages-get-routes-that-rendered-ejs), each just an `<h1>`
+   inside a white card. Add `app/(app)/layout.tsx` with the logo, a static navbar that
+   links to every page, and the footer, so the whole URL structure can be clicked through
+   from day one:
+   - `app/ui/navbar/navbar.tsx` and `nav-links.tsx` (the journal's `usePathname` pattern,
+     styled like `_navbar.ejs`)
+   - `app/ui/footer.tsx` (the legacy credits)
+   - a placeholder `app/login/page.tsx` in the legacy login card style
+7. Add `.env.example` (see [environment variables](#environment-variables)).
+8. Add a short note at the top of `README.md`: "Port in progress — see docs/next-port/".
+
+Done when:
+- [ ] `npm install && npm run dev` serves `http://localhost:3000`, and every placeholder
+      page in the route map loads from the navbar.
+- [ ] Side by side with the legacy app, the background, logo, navbar colors and footer
+      look the same.
+- [ ] `npm run lint` and `npm run build` pass.
+- [ ] The legacy app still starts from `legacy/` on port 8082.
+- [ ] `package.json` versions match se-ec-journal-app-next.
+
+## Phase 1 — Data layer, seed, migration
+
+**Goal:** typed access to every collection, a development seed, and a migration that has
+been rehearsed against the live legacy data.
+
+Tasks:
+1. Write the database plumbing in `app/lib/`:
+   - `mongodb.ts`, copied from the journal.
+   - `db.ts`: the document types, `getXCollection()` getters, `toObjectId()` and
+     `ensureIndexes()`.
+   - `definitions.ts`: the UI types.
+2. Add the shared lists and pure helpers:
+   - `roles.ts`: `Role`, `ROLE_INCLUDES`, `hasRole()`, `viewAsRolesFor()`, `ROLE_HOME`,
+     `ROLE_LABELS`, `ALLOWED_EMAIL_DOMAINS`, `defaultRoleForEmail()`.
+   - `courses.ts`: `COURSES` from `legacy/server/model/courses.json`, `ALL_CLASSES`,
+     `GRADES`, `LUNCH_PERIODS`, `WEEKDAYS`, `SESSION_PERIODS`, `normalizeClassName()`.
+   - `attendance.ts`, `dates.ts`, `utils.ts`.
+3. Write the reads that the migration's verification and later phases need first, in
+   `app/lib/data/`:
+   - `tutors.ts` (`fetchTutorByEmail`, `fetchActiveTutors`)
+   - `sessions.ts` (`fetchSessionCounts`)
+   - `attendance.ts` (`fetchDaysMissed`)
+   - `settings.ts` (`fetchSemesterStart`)
+   - `leaderboard.ts` (`fetchLeaderboard`)
+4. Add the seed:
+   - `app/lib/placeholder-data.ts`
+   - `app/seed/route.ts`, which returns 403 in production
+5. Write `scripts/migrate-from-legacy.ts` to the spec in
+   [data-model.md](data-model.md#migration-script-scriptsmigrate-from-legacyts).
+6. Rehearse the migration:
+   1. Dry-run it from the legacy database (`test`, unless the teacher says otherwise).
+      The script only reads `--from`, so the live database is safe.
+   2. Review the report with the teacher. Decide each anomaly: fix the rule, fix the
+      legacy data, or accept it.
+   3. Run it into `peer-tutor-dev` (or into a scratch database, if students will use
+      placeholder data; see the README's open questions).
+
+Done when:
+- [ ] `/seed` on an empty database returns counts. Running it again gives the same result.
+- [ ] The `--dry-run` report on the legacy data has been reviewed, and every anomaly has a
+      decision.
+- [ ] After a real run:
+  - [ ] the document counts match the report
+  - [ ] the verification reports 0 mismatches in total sessions and days missed
+  - [ ] the leaderboard's top 15 (from `fetchLeaderboard`) matches the legacy home page
+  - [ ] three spot-checked sessions, requests and attendance records show the same dates
+        as in the legacy app
+- [ ] Running the migration again without `--force` refuses to overwrite. With `--force`
+      it gives the same counts.
+- [ ] The legacy database's document counts are unchanged.
+
+## Phase 2 — Auth, roles, View As, navbar
+
+**Goal:** Google sign-in for district accounts, per-request roles, View As, and the real
+navbar.
+
+Tasks:
+1. Add the auth files:
+   - `auth.config.ts`: `authorized()` requires sign-in for every page except `/login`,
+     and sends a signed-in user who opens `/login` to `/`.
+   - `auth.ts`: the Google provider and a `signIn` callback that refuses unverified
+     emails, accounts without the `hd` claim, and domains not in
+     `ALLOWED_EMAIL_DOMAINS` (exact match), then upserts the `users` document with
+     `$setOnInsert: { role: defaultRoleForEmail(email) }`.
+   - `proxy.ts`, `app/api/auth/[...nextauth]/route.ts`.
+   - `app/login/page.tsx` and `app/ui/login-form.tsx`: the journal's form in the legacy
+     card style. It shows the refusal message for `?error=`.
+   - `actions/auth.ts`: `authenticate()` (from the journal) and `signOutUser()`.
+2. Add role lookups:
+   - `app/lib/data/users.ts`: `fetchUserByEmail`.
+   - `app/lib/session.ts`: `getCurrentUser()` (wrapped in React `cache()`; reads the
+     `viewAs` cookie) and `requireRole(...roles)`.
+   - `app/lib/actions/view-as.ts`: `setViewAs(role | null)`.
+3. Make the navbar (static since phase 0) role-aware:
+   - `(app)/layout.tsx` passes the current user to the navbar.
+   - `nav-links.tsx` shows each role's links in the legacy order, with the legacy emoji,
+     and marks the active one.
+   - `view-as-menu.tsx`: "View As" / "Viewing as Tutor", the roles below the user's own,
+     and "Back to Admin".
+   - Sign out as a form. A `<details>` mobile menu.
+4. `(app)/page.tsx` redirects to `ROLE_HOME[user.role]`. Add `access-denied/page.tsx`,
+   including the View As message for `?reason=view-as`.
+5. Put `requireRole()` with the right roles in every placeholder page now (see the Role
+   column in [route-map.md](route-map.md#pages-get-routes-that-rendered-ejs)), so the
+   gating is in place before the pages are built.
+6. Rewrite `OAUTH_SETUP.md` for NextAuth: the client secret, the redirect URIs, and
+   `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET` and `AUTH_SECRET`.
+
+Done when:
+- [ ] Signed out: every page redirects to `/login`, and returns to that page after sign-in.
+- [ ] A personal Gmail account is refused with the District 203 message.
+- [ ] A student lands on `/student` and sees only Student Home. `/tutor`, `/tutors` and
+      `/admin` show Access denied.
+- [ ] Tutor, lead, teacher, admin and developer accounts each land on their home page and
+      see the same links as in the legacy navbar.
+- [ ] Change an account's role in Atlas, then reload **without signing out**: the links
+      change.
+- [ ] View As: an admin views as a tutor, and the navbar and pages match a tutor's. In
+      that mode, `/admin/users` says "You can't do that in View As". "Back to Admin"
+      restores everything. A teacher's menu offers only Student. Tutors and students have
+      no menu.
+- [ ] Sign out returns to `/login`, and signing back in doesn't restore View As.
+- [ ] A `users` document is created on the first sign-in (`teacher` for a staff account,
+      `student` for a student) and isn't duplicated on the second.
+
+## Phase 3 — Students and tutors
+
+**Goal:** everything students and tutors do, plus the email those flows send.
+
+Tasks:
+1. Write `app/lib/email.ts`: the transporter, `EMAIL_MODE`, `sendRequestClaimed`.
+2. Build the leaderboard: the podium (top 3, crown on first place, the huskie picture)
+   and the top-15 table, with a skeleton in `loading.tsx`.
+3. Build the student page:
+   - **Find a tutor:** the subject → class selects set `?subject=&class=`, and the page
+     lists the active tutors for that class (name, grade, lunch, days). The disabled
+     "Request Session" button isn't ported.
+   - **Request tutoring:** `request-form.tsx` with `useActionState`. The fields: first
+     and last name, student ID and grade (optional), subject → class, topic, preferred
+     date (not in the past, in Chicago time), lunch period, notes. The `createRequest`
+     action takes the email from the session.
+4. Build the tutor page:
+   - The legacy buttons: Session Form, Expertise Form, Tutor Attendance.
+   - **My requests:** the requests this tutor has claimed (`accepted`), each with a "Log
+     this session" link to `/tutor/sessions/new?request=<id>`.
+   - **General request board:** pending requests for the tutor's classes whose date
+     hasn't passed, newest first, inside `<Suspense>`.
+   - `claim-request-form.tsx`: "Take request" with an optional message to the student
+     (in a `<details>`, replacing `prompt()`), bound to `claimRequest(requestId)`. It
+     uses a conditional update, sends the email in `after()`, and returns "This request
+     is no longer available" if someone else got there first.
+5. Build the session form (`/tutor/sessions/new`):
+   - The tutor's name and student ID, read-only.
+   - A request select of the tutor's claimed requests. Choosing one (or arriving with
+     `?request=`) fills in the tutee as "Last, First", the department and class, the date,
+     the period (`4` → `4th`) and the work accomplished, as `tutorForm.js` does.
+   - Department → class and teacher selects, period, focus, work accomplished, makeup.
+   - The `logSession` action: in one transaction, it inserts the session and, if a
+     request was chosen, changes that request from `accepted` to `completed` (only this
+     tutor's request). Then it redirects to the leaderboard, as legacy does.
+6. Build the expertise form (`/tutor/expertise`), `expertise-form.tsx` and
+   `class-picker.tsx`: name, student ID (first save only), grade, new or returning, lunch
+   period, days (2 or 3), and classes (search, then check). The `saveMyExpertise` action
+   creates the tutor record on the first save (the student ID must be unused) and updates
+   it after that. It never changes email, student ID, Active or the session count.
+7. Build the tutor's attendance page (`/tutor/attendance`): name, days missed, total
+   sessions and the session history (date, department, student, period). Leads and up
+   get a student ID box (`?studentId=`) to look anyone up; for tutors, asking for someone
+   else shows "You can only view your own attendance."
+
+Done when:
+- [ ] The leaderboard matches the legacy home page.
+- [ ] Find a tutor lists the same tutors as legacy for three classes, and never an
+      inactive tutor.
+- [ ] As a student, submit a request for tomorrow. A request dated yesterday is refused
+      with a message under the date field. A class that isn't in the subject is refused.
+- [ ] As a tutor whose classes include that class, the request is on the board; a tutor
+      without the class doesn't see it. Claim it with a message: the console
+      (`EMAIL_MODE=log`) shows the student's email, and the request moves to My requests.
+      A second tutor claiming it from an old page gets "no longer available".
+- [ ] Log the session from the request. The form is filled in, the session appears in the
+      tutor's history and on the leaderboard count, and the request becomes `completed`.
+- [ ] Log a session without a request, as a makeup.
+- [ ] A new tutor (role set to tutor in Atlas, no tutor record) fills in the expertise
+      form. A record is created, and the second save updates it. Using another tutor's
+      student ID is refused.
+- [ ] My attendance shows the same numbers as legacy. A tutor can't look up someone
+      else; a lead can.
+- [ ] As a student, the `claimRequest` and `logSession` actions are refused, even when
+      called by replaying the request with the browser dev tools.
+
+## Phase 4 — Leads and attendance
+
+**Goal:** everything leads do, and the admin side of attendance.
+
+Tasks:
+1. Build the lead home: the legacy buttons (Attendance Tracker, Send Notification Email),
+   and "✅ Attendance saved for Period N" when arriving with `?saved=N`.
+2. Build the take-attendance page (`/lead/attendance`) and `attendance-form.tsx` to the
+   description in [architecture.md](architecture.md#the-attendance-form). Port every
+   behavior of `attendance.js`: the default lunch, the A/T/P toggles, the makeup table and
+   its name search, future makeups, the submit rule and hint, the confirm dialog, the
+   unsaved-changes warning, pre-selecting today's saved marks, and `.txt`/`.xlsx` export
+   (through `data-table/export.ts`).
+3. Write the `saveAttendance` action (see
+   [data-model.md](data-model.md#attendance)). The date comes from the server, and names
+   and emails come from the tutor records.
+4. Build the notifications page (`/lead/notifications`):
+   - **Absence notices:** a threshold select (`?min=`, default 1). A table of tutors
+     whose days missed are at or above it, each with a Notify button bound to
+     `sendAbsenceNotices([tutorId])`, plus "Notify all" (`sendAbsenceNoticesAbove`, with
+     a confirm). Results show which emails were sent and which failed.
+   - **Message tutors:** `message-form.tsx`. Filter the tutors by name, lunch period and
+     class, pick any number of them, write a subject and message, and send with
+     `sendTutorMessage` (Bcc). Recipients must be tutor emails.
+5. Build the admin attendance page (`/admin/attendance`):
+   - A date and lunch period (`?date=&lunch=`, default today) and the saved record's
+     entries, each with a status select (`record-editor.tsx`). Save Changes calls
+     `updateAttendanceStatuses(attendanceId, changes)`, which updates each changed entry
+     by its `_id`.
+   - "There is no data for that selected date and lunch period" when there's no record.
+   - `semester-form.tsx`: the current semester start, and "Start a new semester" (a date
+     and a confirm) calling `startNewSemester`.
+6. Add `email.ts`'s `sendAbsenceNotice` and `sendTutorMessage`.
+
+Done when:
+- [ ] On a day with tutors scheduled, the lead sees exactly the tutors scheduled today in
+      their lunch period. Submit stays disabled, with the hint naming who's left, until
+      every one is marked.
+- [ ] Mark one absent, one tardy and the rest present, add a makeup and a future makeup,
+      confirm, and land on the lead home with the saved message. Reloading the page shows
+      the marks. Days missed change by +1, +0.5 and −1 on the tutor table (phase 5) or the
+      tutor's attendance page.
+- [ ] Save the same lunch period again with one mark changed: there is still one record,
+      and days missed reflect only the new marks.
+- [ ] Two windows submit the same lunch period at once: one record, correct counts.
+- [ ] The export of the attendance table opens in Excel and Google Sheets.
+- [ ] Admin: open yesterday's record, change a status, and save. Days missed update.
+- [ ] Start a new semester today: every tutor's days missed becomes 0, and today's marks
+      count again once saved. Earlier records are still visible on the admin page.
+- [ ] Absence notices: the threshold filters the list; Notify and Notify all log one email
+      per tutor. A message to three tutors logs one email with three Bcc addresses. Adding
+      a non-tutor address by replaying the request is refused.
+- [ ] As a tutor, the lead pages and `saveAttendance` are refused; as a lead, the admin
+      attendance page and `updateAttendanceStatuses` are refused.
+
+## Phase 5 — Teachers and admins
+
+**Goal:** the tables, tutor management, user roles, and the remaining home pages.
+
+Tasks:
+1. Build `app/ui/data-table/data-table.tsx` and `export.ts` to the description in
+   [architecture.md](architecture.md#the-shared-datatable). Switch the attendance form's
+   table to it if phase 4 built its own.
+2. Build the tutor table (`/tutors`): Tutor Name, Grade, Tutor ID, Email, Classes, Days,
+   Lunch, Total Sessions, Absences, with the same sortable and searchable columns as
+   `tutorTable.ejs`. Admins also see "➕ Add Tutor" and, per row, Edit and Delete (with a
+   confirm).
+3. Build `tutors/create` and `tutors/[id]/edit` from `expertise-form.tsx` with the admin
+   fields (email, student ID, Active, sessions before the site). Write `createTutor`,
+   `updateTutor` and `deleteTutor`, with the role changes in
+   [data-model.md](data-model.md#users). Creating a tutor whose student ID or email is
+   taken is refused with a link to that tutor's edit page; legacy quietly updated the
+   existing tutor instead.
+4. Build the session table (`/sessions`): Timestamp (the session date), Tutee Name, Tutor
+   Name, Session Period, Specific Teacher, Department, Specific Class, Focus of Session,
+   Assignment, Makeup, newest first.
+5. Build the admin requests page (`/admin/requests`): status tabs (All, Pending, Accepted,
+   Declined, Completed) as links that set `?status=`, and a `DataTable` with Tutor Name,
+   Tutee Name, Subject, Class, Day (Preferred Date), Status, Notes.
+6. Build the User roles page (`/admin/users`): a `DataTable` of every user (name, email,
+   role, tutor status, last sign-in) with a role select in each row (`changeRole`), and
+   `add-user-form.tsx` (`addUser`). The developer option appears only for someone acting
+   as a developer; developers' rows are read-only for everyone else.
+7. Build the teacher home (the legacy buttons to the tutor and session tables) and the
+   admin home (the 10 most recent sessions).
+8. Add `error.tsx` to `tutors/`, `sessions/`, `admin/requests/` and `admin/users/`.
+
+Done when:
+- [ ] Tutor table: the same rows and numbers as legacy. Sorting by Total Sessions and
+      Absences sorts numerically. Searching the Classes column filters the rows. Both
+      exports open in Excel and Google Sheets, contain only the visible rows, and leave
+      out the Actions column.
+- [ ] As a teacher, the table has no Add, Edit or Delete. As an admin, add a tutor with a
+      district email: they appear in the table, and on their first sign-in they're a
+      tutor. Adding someone with a taken student ID is refused.
+- [ ] Edit a tutor: uncheck Active. They disappear from the attendance page and Find a
+      tutor, and on their next page load they're a student. Check it again: they're a
+      tutor.
+- [ ] Delete a tutor: they leave the tutor table and the leaderboard, while their sessions
+      still show their name on the session table.
+- [ ] Session table and requests page: the same rows as legacy, the status tabs filter,
+      and both exports work.
+- [ ] User roles: an admin makes a student a lead, and the change applies on that
+      person's next page load. An admin can't see the developer option or change a
+      developer. A developer can do both. Nobody can change their own role. Add a teacher
+      by email, then sign in as them: they have that role.
+- [ ] As a teacher, every admin page and admin action is refused.
+
+## Phase 6 — EC2 cutover and cleanup
+
+**Goal:** the Next.js app serves production on the migrated data, and the legacy code is
+gone. **When:** the teacher decides, based on the new team's progress.
+
+Preparation (before cutover day):
+1. Google Cloud console: give the web OAuth client a secret and the redirect URIs listed
+   in [README.md](README.md#open-questions-for-the-teacher). Record the client ID and
+   secret.
+2. EC2:
+   - Check that `node -v` is at least 20.9 (Next 16 requires it), while the legacy app,
+     if it still runs, uses a version it works with.
+   - Check there's enough memory for `next build` next to the school store and the other
+     pm2 apps. Add swap if the instance has 1 GB or less.
+   - Find the legacy app's pm2 name and port.
+3. Write `ecosystem.config.cjs` at the repo root. It is committed and holds no secrets;
+   the secrets live in `.env.production.local` on the server:
+
+   ```js
+   module.exports = {
+     apps: [{
+       name: 'peer-tutor',
+       script: 'node_modules/next/dist/bin/next',
+       args: 'start -p <legacy port>',
+       exec_mode: 'fork',
+       instances: 1,
+       env: { NODE_ENV: 'production', TZ: 'America/Chicago' },
+     }],
+   };
+   ```
+
+   Reusing the legacy app's port means the existing nginx `proxy_pass` doesn't change.
+4. nginx: forward `Host`, `X-Forwarded-For` and `X-Forwarded-Proto`. With
+   `AUTH_TRUST_HOST=true`, NextAuth uses the forwarded host.
+5. Rehearse on the server: build in a separate directory, start it on a spare port, and
+   click through the checklists of phases 3–5 against a fresh migration into
+   `peer-tutor-dev`.
+6. Choose the `--semester-start` date with the teacher.
+
+Cutover runbook:
+1. Announce a short downtime **after school** (no lunch periods, so no attendance in
+   progress).
+2. Take an Atlas snapshot or `mongodump` of the legacy database.
+3. `pm2 stop <legacy app name>`.
+4. `npx tsx scripts/migrate-from-legacy.ts --from <legacy db> --to peer-tutor --semester-start <date> --force`.
+   Read the report: the verification must show 0 mismatches.
+5. Put the new database in `MONGODB_URI` in `.env.production.local`, with the other
+   variables below.
+6. Merge `next-port` into `main`, then on the server run
+   `git pull && npm ci && npm run build && pm2 start ecosystem.config.cjs && pm2 save`.
+7. Smoke test:
+   - [ ] sign in as a developer, a lead and a student
+   - [ ] the leaderboard's top 3 matches the legacy app
+   - [ ] the tutor table's absences match the legacy table for five tutors
+   - [ ] save attendance for one lunch period
+   - [ ] claim a test request with `EMAIL_MODE=send`, sent to a test account
+8. **Rollback** if anything is wrong: `pm2 stop peer-tutor`, check out the commit before
+   the merge in the legacy directory, then `pm2 start <legacy app>`. The legacy database
+   was never modified. Anything entered in the new app since step 6 is lost.
+
+Cleanup (after about two weeks without problems):
+1. Delete `legacy/` and the old `.env` keys (`MONGO_URI`, `SESSION_SECRET`,
+   `GOOGLE_CLIENT_ID`, `EMAIL_SENDER`).
+2. Rewrite `README.md` for students: what the app does, setup (`.env.local`, the
+   development database, `/seed`), the roles and how to get them, a link to the
+   architecture doc, and the "How to add a feature" walkthrough.
+3. Move `docs/next-port/architecture.md` to `docs/architecture.md`. Mark the rest of
+   `docs/next-port/` as historical.
+4. Write a full `.github/copilot-instructions.md` (or remove it in favor of `AGENTS.md`).
+5. Rewrite the open Trello stories against the new structure.
+
+Done when:
+- [ ] Production has run on the new app for two weeks, with attendance taken every school
+      day and at least one request claimed and logged.
+- [ ] `main` contains no Express code. `npm run lint` and `npm run build` pass on `main`.
+- [ ] A student who has finished the journal lessons can follow the README to a running
+      local copy without help.
+
+---
+
+## Environment variables
+
+`.env.example` (phase 0). Development uses `.env.local`; production uses
+`.env.production.local` on the server.
+
+```
+# MongoDB Atlas. Include the database name, e.g. .../peer-tutor-dev?retryWrites=true
+MONGODB_URI=
+# Only for scripts/migrate-from-legacy.ts, if the legacy database is on another cluster
+# LEGACY_MONGODB_URI=
+
+# NextAuth (generate AUTH_SECRET with: npx auth secret)
+AUTH_SECRET=
+AUTH_GOOGLE_ID=
+AUTH_GOOGLE_SECRET=
+# Production only (behind nginx):
+# AUTH_TRUST_HOST=true
+
+# Email (Gmail account + 16-character app password)
+EMAIL_USER=
+EMAIL_PASSWORD=
+# log = print emails to the console (default outside production); send = really send
+EMAIL_MODE=log
+```
+
+As today, secrets are shared through Trello and never committed.
