@@ -1,0 +1,363 @@
+# Data model and migration
+
+The app uses the native `mongodb` driver with typed collections, as in the journal
+(`getEntriesCollection()` → `Collection<EntryDocument>`).
+
+Two kinds of type sit side by side:
+- **Document types** (`TutorDocument`, `AttendanceDocument`, …) live in `app/lib/db.ts`.
+  They are the shape stored in MongoDB: `ObjectId`, `Date`.
+- **UI types** (`Tutor`, `AttendanceRecord`, …) live in `app/lib/definitions.ts`. They
+  are the serializable shape that components receive: string ids and ISO date strings.
+  The data functions convert between the two with `toX(doc)`.
+
+Shared value types (`Role`, `LunchPeriod`, `Weekday`, `AttendanceStatus`) come from
+`roles.ts`, `courses.ts` and `attendance.ts`, so the lists that validate forms and the
+types that describe documents can't disagree.
+
+## Collections
+
+The legacy database was written by Mongoose. Its collection names are the lowercased,
+pluralized model names. The migration copies each legacy collection into its new
+counterpart **in a new database**.
+
+| New collection | Legacy collection | Change |
+| --- | --- | --- |
+| `users` | `tutors.role`, `teachers`, `DEVELOPER_EMAILS` | New: one document per person, holding their role |
+| `tutors` | `tutors` | Field names cleaned up. `role` moves to `users`. The `attendance` counter, `sessionHistory` and `tutorLeader` are removed. Emails and class names are normalized |
+| `tutoringSessions` | `sessions` | Renamed, so "session" only means a login session in the auth code. Legacy fields are folded into the current ones. Every session is linked to its tutor by `_id` |
+| `tutoringRequests` | `tutoringrequests` | `requestType` is removed (direct requests are gone). `class` becomes `className`. Lunch periods become numbers |
+| `attendance` | `attendances` | Dates follow the one date rule. `tutors` becomes `entries`, linked to tutors by `_id` |
+| `settings` | — | New: the semester start date for days missed |
+| — | `teachers` | Merged into `users` |
+| — | `loginSessions` | Not migrated (NextAuth keeps the login in a cookie) |
+
+### `users`
+
+```ts
+type UserDocument = {
+  _id: ObjectId;
+  email: string;                // lowercased; unique
+  name: string;                 // from Google; "First Last" for migrated or added people
+  role: Role;                   // 'student' | 'tutor' | 'lead' | 'teacher' | 'admin' | 'developer'
+  googleId: string | null;      // set at sign-in
+  createdAt: Date;
+  lastSignInAt: Date | null;    // null until the person first signs in
+};
+```
+
+Who writes a role, and when:
+- **First sign-in** (`signIn` callback in `auth.ts`): an upsert by email. `$setOnInsert`
+  gives a new user the default role for their domain (`teacher` for `naperville203.org`,
+  `student` for `stu.naperville203.org`). Every sign-in updates `name`, `googleId` and
+  `lastSignInAt`.
+- **`changeRole`** (User roles page, admins): any role, except that only someone acting
+  as a developer (not in View As) can give the developer role or change a developer's
+  role. Nobody can change their own role, so an admin can't lock themselves out by
+  accident.
+- **`addUser`** (User roles page, admins): adds a person who hasn't signed in yet (a new
+  teacher, say) with a role. The email must be a district address. If the person already
+  exists, the action says to change their role in the table instead.
+- **`createTutor` and `saveMyExpertise`** (the first save of a tutor record): upsert the
+  person's user and set the role to `tutor` if they are new or currently `student`. A
+  higher role (lead, teacher, admin, developer) is never lowered. This replaces legacy's
+  "keep the access the account already has".
+- **`updateTutor`** with Active unchecked, and **`deleteTutor`**: if the person's role is
+  `tutor` or `lead`, set it back to the default for their domain. Legacy did the same
+  thing indirectly: an inactive or missing tutor record was ignored at sign-in. Checking
+  Active again raises `student` back to `tutor`.
+
+### `tutors`
+
+The program's roster: who tutors, when, and in what. Permissions come from `users`; a
+tutor record says nothing about access.
+
+```ts
+type TutorDocument = {
+  _id: ObjectId;                // legacy _id kept
+  email: string;                // lowercased; unique; matches users.email
+  studentId: number;            // legacy tutorID; unique
+  firstName: string;
+  lastName: string;
+  grade: 9 | 10 | 11 | 12;
+  returning: boolean;
+  lunchPeriod: LunchPeriod;     // 4 | 5 | 6
+  daysAvailable: Weekday[];     // 'Monday' … 'Friday'
+  classes: string[];            // names from ALL_CLASSES in courses.ts
+  isActive: boolean;            // inactive tutors are left off attendance, the board and Find a tutor
+  pastSessionCount: number;     // sessions before the site (see "Session counts")
+  daysMissedAdjustment: number; // set by the migration; cleared by "Start a new semester"
+  createdAt: Date;
+  updatedAt: Date;
+};
+```
+
+- A tutor's own expertise form can change their name, grade, returning, lunch period, days
+  and classes. Only admins (the tutor form under `/tutors`) can change email, student ID,
+  Active and `pastSessionCount`, as in legacy.
+- The leaderboard lists every tutor, active or not, as legacy does.
+
+### `tutoringSessions`
+
+```ts
+type TutoringSessionDocument = {
+  _id: ObjectId;                // legacy _id kept
+  tutorId: ObjectId | null;     // null only for legacy sessions the migration can't link
+  tutorName: string;            // "Last, First" when logged (kept if the tutor is deleted)
+  tuteeName: string;            // "Last, First"
+  date: Date;                   // calendar date at 12:00 UTC
+  period: string;               // SESSION_PERIODS for new sessions: '4th' | '5th' | '6th' | 'WIN' | 'RAT'
+  teacher: string;              // from COURSES[department].teachers
+  department: string;           // a COURSES key
+  className: string;            // from COURSES[department].classes
+  focus: string;                // legacy focusOfSession
+  workAccomplished: string;
+  isMakeup: boolean;
+  requestId: ObjectId | null;   // new: the request this session completed
+  createdAt: Date;
+};
+```
+
+### `tutoringRequests`
+
+```ts
+type TutoringRequestDocument = {
+  _id: ObjectId;                // legacy _id kept
+  studentEmail: string;         // lowercased; the account that asked (from the session, never the form)
+  studentFirstName: string;
+  studentLastName: string;
+  studentNumber: string;        // legacy studentID; optional on the form
+  studentGrade: string;         // optional on the form
+  subject: string;              // a COURSES key
+  className: string;            // from COURSES[subject].classes
+  topic: string;
+  preferredDate: Date;          // calendar date at 12:00 UTC; not before today when created
+  preferredPeriod: LunchPeriod; // legacy '4' | '5' | '6'
+  notes: string;                // legacy additionalNotes
+  status: 'pending' | 'accepted' | 'completed' | 'declined'; // 'declined' only on legacy records
+  tutorId: ObjectId | null;     // set when a tutor claims it
+  tutorName: string | null;     // "First Last"
+  tutorEmail: string | null;
+  responseMessage: string;      // the tutor's note to the student when claiming
+  respondedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+};
+```
+
+The request life cycle:
+1. A student creates it as `pending`. It shows on the board of every active tutor whose
+   `classes` include its `className`, until its `preferredDate` has passed (in Chicago
+   time).
+2. A tutor claims it with one conditional update: `status: 'pending'` and `className` in
+   their classes → `accepted` with their `tutorId`, name and email. A second tutor's claim
+   finds nothing to update and gets "This request is no longer available". The student
+   is emailed.
+3. The tutor logs the session from it, and `logSession` changes it from `accepted` to
+   `completed` (only that tutor's request, and only while `accepted`).
+
+### `attendance`
+
+One document per school day and lunch period.
+
+```ts
+type AttendanceDocument = {
+  _id: ObjectId;                // legacy _id kept
+  date: Date;                   // calendar date at 12:00 UTC (legacy: midnight CST)
+  lunchPeriod: LunchPeriod;
+  entries: AttendanceEntry[];   // legacy `tutors`
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+type AttendanceEntry = {
+  _id: ObjectId;                // legacy _id kept; the admin editor changes one entry by _id
+  tutorId: ObjectId | null;     // null only for legacy entries whose student ID matches no tutor
+  studentId: number;            // copied for display and export
+  firstName: string;            // copied for display (kept if the tutor is deleted)
+  lastName: string;
+  email: string;
+  status: AttendanceStatus;     // 'present' | 'tardy' | 'absent' | 'makeup'
+  futureMakeup: boolean;        // a makeup done ahead of a planned absence
+  futureAbsenceDate: Date | null; // calendar date at 12:00 UTC
+};
+```
+
+`saveAttendance` replaces the whole document for (today, lunch period) with one
+`findOneAndUpdate(…, { upsert: true })`, as legacy does. The entries are the scheduled
+tutors who were marked, plus the selected makeups. The unique index on
+`{ date, lunchPeriod }` means two leads saving at once can't create two records; the
+action retries once as a plain update if it gets a duplicate-key error, as legacy does.
+
+### `settings`
+
+```ts
+type SettingsDocument = {
+  _id: 'attendance';
+  semesterStart: Date;          // calendar date at 12:00 UTC; days missed count from here
+};
+```
+
+## Indexes
+
+`ensureIndexes()` in `db.ts` creates them. The seed route and the migration script call
+it.
+
+| Collection | Index | Why |
+| --- | --- | --- |
+| `users` | `{ email: 1 }` unique | sign-in lookup; one user per email |
+| `tutors` | `{ email: 1 }` unique, `{ studentId: 1 }` unique | no duplicate tutors (problem 4) |
+| `tutors` | `{ classes: 1 }` | Find a tutor, the request board |
+| `tutoringSessions` | `{ tutorId: 1, date: -1 }`, `{ date: -1 }` | session counts and history; the session table |
+| `tutoringRequests` | `{ status: 1, className: 1, preferredDate: 1 }` | the request board |
+| `tutoringRequests` | `{ tutorId: 1, status: 1 }`, `{ studentEmail: 1 }` | a tutor's claimed requests; a student's requests (a candidate feature) |
+| `attendance` | `{ date: 1, lunchPeriod: 1 }` unique | one record per day and lunch period |
+| `attendance` | `{ 'entries.tutorId': 1, date: 1 }` | days missed |
+
+## Counting rules
+
+### Days missed
+
+```
+days missed = Σ STATUS_WEIGHTS[entry.status]   over the tutor's entries with date ≥ semesterStart
+            + tutor.daysMissedAdjustment
+```
+
+The weights are absent +1, tardy +0.5, makeup −1 and present 0, as in legacy
+`server/utils/attendance.js`. A future makeup counts as a makeup on the day it happens.
+The number can go below 0, as legacy's counter could. `fetchDaysMissed(tutorIds?)` runs
+one aggregation (`$match` on the date, `$unwind` entries, `$group` by `tutorId` with a
+`$switch` on the status) and adds the adjustments.
+
+It's used by the tutor table (Absences), the attendance page (who needs a makeup), the
+notifications page (the threshold), and the tutor's own attendance page.
+
+"Start a new semester" (admins, `/admin/attendance`) asks for a date, saves it as
+`semesterStart` and sets every `daysMissedAdjustment` to 0, in one transaction.
+
+### Session counts
+
+```
+total sessions = (number of tutoringSessions with tutorId = tutor._id) + tutor.pastSessionCount
+```
+
+`fetchSessionCounts()` groups `tutoringSessions` by `tutorId` in one aggregation. The
+leaderboard sorts all tutors by this total and shows the top 15 (the podium is the top 3).
+
+## Seed data (`/seed`)
+
+`app/seed/route.ts` is the same idea as in the journal. It returns 403 when
+`NODE_ENV === 'production'`. Otherwise it:
+- calls `ensureIndexes()`
+- clears `tutors`, `tutoringSessions`, `tutoringRequests`, `attendance` and `settings`,
+  and deletes the users whose email ends in `@example.com` (the placeholder people). It
+  never deletes anyone else, so your own user and role survive.
+- inserts `placeholder-data.ts`:
+  - about 15 tutors spread over lunches 4–6, with different days and classes, two of them
+    inactive, all with `@example.com` emails (so nothing can ever email a real person)
+  - their users (two of them leads), plus a placeholder teacher and admin
+  - about 40 sessions over the past month, some linked to completed requests
+  - tutoring requests in every state: pending ones in the coming days (some matching the
+    tutors' classes, one matching none), one whose date has passed, accepted and
+    completed ones
+  - attendance for each lunch period over the last 10 school days, with every status
+    represented, including a future makeup
+  - `semesterStart` 30 days ago, and a `pastSessionCount` on a few tutors so the
+    leaderboard has a spread
+- returns the counts it inserted.
+
+To get the developer role in a new development database, sign in once, then set `role`
+to `'developer'` on your `users` document in Atlas. After that, use the User roles page.
+
+## Migration script (`scripts/migrate-from-legacy.ts`)
+
+Run it with:
+
+```
+npx tsx scripts/migrate-from-legacy.ts --from test --to peer-tutor-dev --semester-start 2027-01-05 [--dry-run] [--force]
+```
+
+- It reads `MONGODB_URI` from `.env.local` for the cluster; `--from` and `--to` name
+  databases on it. If the legacy database is on a different cluster, put its connection
+  string in `LEGACY_MONGODB_URI`.
+- **It never writes to `--from`.** It only reads, so it is safe to run against the live
+  legacy database while the legacy app is running. It refuses to run if `--from` and
+  `--to` are the same database.
+- `--semester-start` is required. Days missed in the new app count from this date, and it
+  is used to work out each tutor's `daysMissedAdjustment`.
+- `--dry-run` does every conversion in memory and prints the report, but writes nothing.
+- Without `--force`, it refuses to write to a `--to` database whose new collections hold
+  any documents. `--force` empties them first. **This is what makes it re-runnable:**
+  each run rebuilds the target from the current legacy data (for a fresh development
+  copy, a rehearsal, or the final cutover).
+- It writes in this order: `ensureIndexes()`, then `users`, `tutors`, `tutoringSessions`,
+  `tutoringRequests`, `attendance`, `settings`.
+- **It verifies its own work.** After writing, it recomputes every tutor's total sessions
+  and days missed from the new database, compares them with the legacy values
+  (`sessionHistory.length + pastSessionCount`, and the `attendance` counter), and prints
+  the number of mismatches. It must be 0.
+- **Blocking anomalies** stop it before it writes anything (the dry run lists them all):
+  two legacy tutors with the same email or the same student ID once normalized. They
+  have to be fixed in the legacy app (or in the legacy database, by the teacher) first.
+- Everything else unusual is reported and handled by the rules below.
+
+Conversions:
+
+| Legacy | New |
+| --- | --- |
+| `_id` of tutors, sessions, requests, attendance records and entries | Kept, so references still work |
+| Every email | Trimmed and lowercased |
+| `tutors.tutorFirstName`, `tutorLastName`, `tutorID` | `firstName`, `lastName` (trimmed), `studentId` |
+| `tutors.grade`, `lunchPeriod` | Numbers. Values outside 9–12 or 4–6 are reported |
+| `tutors.daysAvailable` | Kept if in `WEEKDAYS`; anything else is dropped and reported |
+| `tutors.classes` and every `class` field | Matched to `ALL_CLASSES` ignoring case and extra spaces, and stored with the catalog's spelling. Names with no match are kept as they are and reported (they still display, but won't match a request) |
+| `tutors.isActive` missing | `true` |
+| `tutors.role`, `teachers`, the developer list | `users`; see the next table |
+| `tutors.sessionHistory` | Each listed session that exists gets `tutorId` set to this tutor (a session claimed by two tutors is reported, and the first wins) |
+| `tutors.pastSessionCount` | legacy total (`sessionHistory.length + pastSessionCount`) − sessions now linked to the tutor. This keeps every total the same, including ids of deleted sessions. A negative result is set to 0 and reported |
+| `tutors.attendance` (days missed) | `daysMissedAdjustment` = the legacy counter − days missed computed from the migrated records since `--semester-start`. Tutors with a non-zero adjustment are listed |
+| `tutors.tutorLeader` | Dropped |
+| `sessions.tuteeName`, `tutorName` missing | "Last, First" from `tuteeLastName` + `tuteeFirstName` (or the tutor fields), as `formatSession()` does |
+| `sessions.department` missing | Legacy `subject` |
+| `sessions.sessionPeriod`, `focusOfSession` | `period`, `focus` |
+| `sessions.sessionDate` | The same UTC calendar day at 12:00 UTC (it is already formatted in UTC, so the displayed date doesn't change). Values not at 12:00 UTC are counted in the report |
+| `sessions.tutorId` missing | The tutor whose `sessionHistory` lists it, else the tutor whose `studentId` equals the legacy `tutorID` string, else `null` (reported) |
+| `sessions.tutorFirstName`, `tuteeFirstName`, `subject`, `tutorID`, `sessionPlace`, `tuteeID`, `tuteeGrade` | Dropped after the fallbacks above |
+| `sessions` `createdAt` | The time inside the legacy `_id` (legacy didn't store it) |
+| `tutoringrequests.requestType` | Dropped. Direct requests are counted in the report; they keep their status |
+| `tutoringrequests.preferredPeriod` | A number. Anything else is reported |
+| `tutoringrequests.studentID`, `additionalNotes` | `studentNumber`, `notes` |
+| `tutoringrequests.preferredDate` | The same UTC calendar day at 12:00 UTC |
+| `attendances.date` (midnight UTC−6) | The calendar day it was stored for (date − 6 hours, read in UTC) at 12:00 UTC. Values not at 06:00 UTC are counted in the report |
+| `attendances.tutors[].tutorId` (student ID number) | `studentId`, plus `tutorId` = the `_id` of the tutor with that student ID, or `null` (reported; these entries can't count toward anyone's days missed, which matches legacy, where the counter update found no tutor) |
+| `attendances.tutors[].futureAbsenceDate` | The same UTC calendar day at 12:00 UTC |
+| Mongoose `__v` | Dropped |
+| `loginSessions` and any collection the code doesn't use | Not migrated; reported with their document counts |
+
+How each person's `users` document is made, mirroring legacy `resolveUser()`:
+
+| Who | Role |
+| --- | --- |
+| An email in legacy `DEVELOPER_EMAILS` (a constant copied into the script) | `developer` |
+| An active tutor (`isActive !== false`) | That tutor's `role` (`tutor` if missing) |
+| An email in `teachers` | `admin` if `admin` is true, otherwise `teacher` |
+| An email in legacy `AUTO_TEACHER_ROLE_EXCLUSIONS` (a constant copied into the script) | `student` |
+| An inactive tutor with none of the above | The default for their domain |
+
+The first matching row wins, as in legacy. When a teacher record and an active tutor
+record disagree, the report lists them. `name` comes from the tutor record, else the
+teacher record, else the part of the email before `@`. Everyone else gets their user
+document when they first sign in.
+
+The report ends with counts per collection (legacy → new) and the verification result.
+
+### Cutover order
+
+See [phases.md](phases.md#phase-6--ec2-cutover-and-cleanup) for the details:
+1. Stop the legacy app, outside school hours.
+2. Back up the legacy database.
+3. Run the migration from the legacy database into the production database, with
+   `--force` if a rehearsal left data there.
+4. Start the new app on the same port.
+
+The legacy database is never modified, so rolling back means starting the legacy app
+again. Anything entered in the new app after cutover would then be lost.
