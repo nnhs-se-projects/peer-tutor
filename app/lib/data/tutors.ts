@@ -1,6 +1,6 @@
 // Reads for the tutor roster.
 import { getTutorsCollection, TutorDocument } from '@/app/lib/db';
-import { Tutor, TutorSummary } from '@/app/lib/definitions';
+import { Tutor, TutorContact, TutorSummary } from '@/app/lib/definitions';
 
 // Convert a stored document into the serializable `Tutor` shape the UI expects.
 export function toTutor(doc: TutorDocument): Tutor {
@@ -87,5 +87,23 @@ export async function fetchActiveTutorsForClass(className: string): Promise<Tuto
   } catch (error) {
     console.error('Database Error:', error);
     throw new Error('Failed to fetch the tutors for that class.');
+  }
+}
+
+// Every tutor who can be emailed, by last name: the lead's "message tutors" list.
+export async function fetchTutorDirectory(): Promise<TutorContact[]> {
+  try {
+    const collection = await getTutorsCollection();
+    const docs = await collection.find({ email: { $ne: '' } }).sort({ lastName: 1, firstName: 1 }).toArray();
+    return docs.map((doc) => ({
+      _id: doc._id.toString(),
+      name: `${doc.firstName} ${doc.lastName}`,
+      email: doc.email,
+      lunchPeriod: doc.lunchPeriod,
+      classes: doc.classes,
+    }));
+  } catch (error) {
+    console.error('Database Error:', error);
+    throw new Error('Failed to fetch the tutor list.');
   }
 }

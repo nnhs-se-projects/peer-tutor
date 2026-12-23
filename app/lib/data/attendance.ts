@@ -1,7 +1,9 @@
 // Reads for attendance.
 import { Db, ObjectId } from 'mongodb';
-import { AttendanceDocument, getDb, SettingsDocument, toObjectId, TutorDocument } from '@/app/lib/db';
-import { CountsByTutor } from '@/app/lib/definitions';
+import { AttendanceDocument, getAttendanceCollection, getDb, getTutorsCollection, SettingsDocument, toObjectId, TutorDocument } from '@/app/lib/db';
+import { AttendanceRecord, CountsByTutor, TutorAbsence } from '@/app/lib/definitions';
+import { LunchPeriod } from '@/app/lib/courses';
+import { parseDateOnly, toDateOnlyString } from '@/app/lib/dates';
 import { STATUS_WEIGHTS } from '@/app/lib/attendance';
 
 // Each tutor's days missed in `db`, keyed by the tutor's _id: the status weights (absent 1,
@@ -67,5 +69,60 @@ export async function fetchDaysMissed(tutorIds?: string[]): Promise<CountsByTuto
   } catch (error) {
     console.error('Database Error:', error);
     throw new Error('Failed to fetch days missed.');
+  }
+}
+
+function toAttendanceRecord(doc: AttendanceDocument): AttendanceRecord {
+  return {
+    _id: doc._id.toString(),
+    date: toDateOnlyString(doc.date),
+    lunchPeriod: doc.lunchPeriod,
+    entries: doc.entries.map((entry) => ({
+      _id: entry._id.toString(),
+      tutorId: entry.tutorId?.toString() ?? null,
+      studentId: entry.studentId,
+      firstName: entry.firstName,
+      lastName: entry.lastName,
+      email: entry.email,
+      status: entry.status,
+      futureMakeup: entry.futureMakeup,
+      futureAbsenceDate: entry.futureAbsenceDate ? toDateOnlyString(entry.futureAbsenceDate) : null,
+    })),
+  };
+}
+
+// The saved attendance for a day ("YYYY-MM-DD") and lunch period, or null.
+export async function fetchAttendanceRecord(date: string, lunchPeriod: LunchPeriod): Promise<AttendanceRecord | null> {
+  try {
+    const day = parseDateOnly(date);
+    if (!day) return null;
+    const collection = await getAttendanceCollection();
+    const doc = await collection.findOne({ date: day, lunchPeriod });
+    return doc ? toAttendanceRecord(doc) : null;
+  } catch (error) {
+    console.error('Database Error:', error);
+    throw new Error('Failed to fetch the attendance record.');
+  }
+}
+
+// Active tutors whose days missed are at least `min`, most first.
+export async function fetchTutorsWithDaysMissed(min: number): Promise<TutorAbsence[]> {
+  try {
+    const [daysMissed, tutors] = await Promise.all([
+      fetchDaysMissed(),
+      (await getTutorsCollection()).find({ isActive: true }).toArray(),
+    ]);
+    return tutors
+      .map((tutor) => ({
+        _id: tutor._id.toString(),
+        name: `${tutor.firstName} ${tutor.lastName}`,
+        email: tutor.email,
+        daysMissed: daysMissed[tutor._id.toString()] ?? 0,
+      }))
+      .filter((tutor) => tutor.daysMissed >= min)
+      .sort((a, b) => b.daysMissed - a.daysMissed || a.name.localeCompare(b.name));
+  } catch (error) {
+    console.error('Database Error:', error);
+    throw new Error('Failed to fetch the tutors with absences.');
   }
 }
