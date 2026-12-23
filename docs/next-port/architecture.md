@@ -402,12 +402,11 @@ port computes both:
 
 - **Days missed** = the sum of status weights (absent +1, tardy +0.5, makeup −1, present
   0, from `attendance.ts`) over the tutor's attendance entries dated on or after the
-  **semester start**, plus the tutor's `daysMissedAdjustment` (set only by the migration,
-  so the totals match legacy on cutover day). `fetchDaysMissed()` in
-  `data/attendance.ts` does it in one aggregation for all tutors.
+  **semester start**. The records are the only source, so the number always adds up
+  from the entries a lead or admin can see; to change it, fix the day's record.
+  `fetchDaysMissed()` in `data/attendance.ts` does it in one aggregation for all tutors.
 - **The semester start** is a date stored in the `settings` collection. On the admin
-  attendance page, "Start a new semester" sets it and clears every adjustment. That
-  replaces `purge-attendance.js`. The old records stay, so nothing is lost.
+  attendance page, "Start a new semester" sets it. That replaces `purge-attendance.js`. The old records stay, so nothing is lost.
 - **Total sessions** = the number of `tutoringSessions` with the tutor's `_id`, plus
   `pastSessionCount` (sessions from before the site, which an admin can edit on the tutor
   form). `fetchSessionCounts()` in `data/sessions.ts` does it in one aggregation.
