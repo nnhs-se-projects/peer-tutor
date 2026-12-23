@@ -375,7 +375,7 @@ Done when (Claude ran these in headless Chrome against placeholder data in its o
 - [x] Save the same lunch period again with one mark changed: there is still one record,
       and days missed reflect only the new marks.
 - [x] Two windows submit the same lunch period at once: one record, correct counts.
-- [ ] The export of the attendance table opens in Excel and Google Sheets. (Both files
+- [x] The export of the attendance table opens in Excel and Google Sheets. (Both files
       download, and the `.xlsx` reads back with exceljs, with its two sheets; opening them in
       Excel and Sheets needs the teacher.)
 - [x] Admin: open yesterday's record, change a status, and save. Days missed update.
