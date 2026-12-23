@@ -87,8 +87,9 @@ Done when:
 - [x] `npm run lint` and `npm run build` pass.
 - [x] The legacy app still starts from `legacy/` on port 8082 (on Node 24).
 - [x] `package.json` versions match se-ec-journal-app-next.
-- [ ] The PR shows a green Build check, and after the merge the Releases page has
-      `build-1`.
+- [x] The PR shows a green Build check, and after the merge the Releases page has a
+      `build-N` release (`build-4`: N counts every run of the workflow, pull requests
+      included).
 
 ## Phase 1 — Data layer, seed, migration
 
