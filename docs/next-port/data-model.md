@@ -85,7 +85,6 @@ type TutorDocument = {
   classes: string[];            // names from ALL_CLASSES in courses.ts
   isActive: boolean;            // inactive tutors are left off attendance, the board and Find a tutor
   pastSessionCount: number;     // sessions before the site (see "Session counts")
-  daysMissedAdjustment: number; // set by the migration; cleared by "Start a new semester"
   createdAt: Date;
   updatedAt: Date;
 };
@@ -219,20 +218,23 @@ it.
 
 ```
 days missed = Σ STATUS_WEIGHTS[entry.status]   over the tutor's entries with date ≥ semesterStart
-            + tutor.daysMissedAdjustment
 ```
+
+The attendance records are the only source (decided 2026-12-23). There is no counter to
+correct: to change someone's days missed, an admin fixes the day's record on the Admin
+Attendance page.
 
 The weights are absent +1, tardy +0.5, makeup −1 and present 0, as in legacy
 `server/utils/attendance.js`. A future makeup counts as a makeup on the day it happens.
 The number can go below 0, as legacy's counter could. `fetchDaysMissed(tutorIds?)` runs
 one aggregation (`$match` on the date, `$unwind` entries, `$group` by `tutorId` with a
-`$switch` on the status) and adds the adjustments.
+`$switch` on the status).
 
 It's used by the tutor table (Absences), the attendance page (who needs a makeup), the
 notifications page (the threshold), and the tutor's own attendance page.
 
-"Start a new semester" (admins, `/admin/attendance`) asks for a date, saves it as
-`semesterStart` and sets every `daysMissedAdjustment` to 0, in one transaction.
+"Start a new semester" (admins, `/admin/attendance`) asks for a date and saves it as
+`semesterStart`. Nothing else changes: the older records stay, and simply stop counting.
 
 ### Session counts
 
@@ -309,8 +311,7 @@ Only the teacher runs it against the live `test` database. Claude tests it again
 - **It never writes to `--from`.** It only reads, so it is safe to run against the live
   legacy database while the legacy app is running. It refuses to run if `--from` and
   `--to` are the same database.
-- `--semester-start` is required. Days missed in the new app count from this date, and it
-  is used to work out each tutor's `daysMissedAdjustment`.
+- `--semester-start` is required. Days missed in the new app count from this date.
 - `--developer <email>` gives that person the developer role; repeat it for each one. It
   replaces legacy's `DEVELOPER_EMAILS` list, so no address is written into the new code,
   and the teacher decides at cutover who is still a developer. The report warns if no one
@@ -322,10 +323,15 @@ Only the teacher runs it against the live `test` database. Claude tests it again
   copy, a rehearsal, or the final cutover).
 - It writes in this order: `ensureIndexes()`, then `users`, `tutors`, `tutoringSessions`,
   `tutoringRequests`, `attendance`, `settings`.
-- **It verifies its own work.** After writing, it recomputes every tutor's total sessions
-  and days missed from the new database, compares them with the legacy values
-  (`sessionHistory.length + pastSessionCount`, and the `attendance` counter), and prints
-  the number of mismatches. It must be 0.
+- **It verifies its own work.** After writing, it runs the app's own counting code on the
+  new database. Every tutor's total sessions must equal legacy's
+  (`sessionHistory.length + pastSessionCount`), and every tutor's days missed must equal
+  what the migrated records give. It prints the number of mismatches, which must be 0.
+- **It lists the days missed that change at cutover.** Legacy's `attendance` counter
+  drifted from the records for some tutors (see route-map.md, problem 2). The new app
+  counts only the records, so for each tutor whose counter differs, the report shows
+  "counter → records". The teacher checks those against their own sheet, and fixes any
+  wrong day on the Admin Attendance page after cutover.
 - **Blocking anomalies** stop it before it writes anything (the dry run lists them all):
   two legacy tutors with the same email or the same student ID once normalized, or a
   tutor with no email or no numeric student ID. The unique indexes can't store them, so
@@ -335,8 +341,8 @@ Only the teacher runs it against the live `test` database. Claude tests it again
   valid date and a request without a valid preferred date are skipped and listed.
 - **It suggests a semester start.** Legacy reset the counters with `purge-attendance.js`
   (or recomputed them from a date with `backfill-attendance.js --since`), so at the date
-  of the last reset almost no tutor needs a `daysMissedAdjustment`. The report lists the
-  attendance days that would leave the fewest adjustments.
+  of the last reset, counters and records agree for almost every tutor. The report lists
+  the attendance days that would change the fewest tutors' numbers.
 - **The report holds no student data.** It identifies records by `_id` and gives counts,
   so the teacher can paste it into a PR. `--verbose` adds names and emails, for the
   teacher's own use.
@@ -355,7 +361,7 @@ Conversions:
 | `tutors.role`, `teachers`, the `--developer` emails | `users`; see the next table |
 | `tutors.sessionHistory` | Each listed session that exists gets `tutorId` set to this tutor (a session claimed by two tutors is reported, and the first wins) |
 | `tutors.pastSessionCount` | legacy total (`sessionHistory.length + pastSessionCount`) − sessions now linked to the tutor. This keeps every total the same, including ids of deleted sessions. A negative result is set to 0 and reported |
-| `tutors.attendance` (days missed) | `daysMissedAdjustment` = the legacy counter − days missed computed from the migrated records since `--semester-start`. Tutors with a non-zero adjustment are listed |
+| `tutors.attendance` (days missed) | Dropped: days missed are counted from the records. Tutors whose counter differs from the records since `--semester-start` are listed with both numbers |
 | `tutors.tutorLeader` | Dropped |
 | `sessions.tuteeName`, `tutorName` missing | "Last, First" from `tuteeLastName` + `tuteeFirstName` (or the tutor fields), as `formatSession()` does |
 | `sessions.department` missing | Legacy `subject` |
@@ -419,7 +425,7 @@ The fixture contains at least one of every case the conversion rules handle:
   status, a future makeup, an entry whose student ID matches no tutor, and a second
   record for one day and lunch period, saved earlier at an odd time; days-missed
   counters that agree with the records, except for one tutor whose counter is off (so the
-  migration has to create an adjustment)
+  report must list that tutor's change)
 - `__v`, `tutorLeader`, a `loginSessions` collection and one unused collection
 
 The made-up people have obviously fake district addresses (`zz-fixture-…`), because the

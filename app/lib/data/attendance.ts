@@ -5,10 +5,11 @@ import { CountsByTutor } from '@/app/lib/definitions';
 import { STATUS_WEIGHTS } from '@/app/lib/attendance';
 
 // Each tutor's days missed in `db`, keyed by the tutor's _id: the status weights (absent 1,
-// tardy 0.5, makeup -1) of their attendance entries since the semester start, plus their
-// daysMissedAdjustment. Pass ids to count only those tutors; otherwise every tutor is
-// included, with 0 for anyone who has no entries. The number can go below 0. The
-// migration script calls this directly to check its work; the app calls fetchDaysMissed().
+// tardy 0.5, makeup -1) of their attendance entries since the semester start. The records
+// are the only source: to change someone's days missed, fix the day's record. Pass ids to
+// count only those tutors; otherwise every tutor is included, with 0 for anyone who has no
+// entries. The number can go below 0. The migration script calls this directly to check
+// its work; the app calls fetchDaysMissed().
 export async function countDaysMissedByTutor(db: Db, tutorIds?: ObjectId[]): Promise<CountsByTutor> {
   const settings = await db
     .collection<SettingsDocument>('settings')
@@ -17,11 +18,9 @@ export async function countDaysMissedByTutor(db: Db, tutorIds?: ObjectId[]): Pro
 
   const tutors = await db
     .collection<TutorDocument>('tutors')
-    .find(tutorIds ? { _id: { $in: tutorIds } } : {}, { projection: { daysMissedAdjustment: 1 } })
+    .find(tutorIds ? { _id: { $in: tutorIds } } : {}, { projection: { _id: 1 } })
     .toArray();
-  const daysMissed: CountsByTutor = Object.fromEntries(
-    tutors.map((tutor) => [tutor._id.toString(), tutor.daysMissedAdjustment ?? 0]),
-  );
+  const daysMissed: CountsByTutor = Object.fromEntries(tutors.map((tutor) => [tutor._id.toString(), 0]));
 
   // Before $unwind, a filter on 'entries.tutorId' matches whole records; after it, single
   // entries. ($ne: null on the whole record would drop a day if any one entry had no tutor.)

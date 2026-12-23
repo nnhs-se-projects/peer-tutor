@@ -293,7 +293,8 @@ function buildFixture(withDuplicates: boolean) {
   ];
 
   // Legacy counters: the weights since the semester start (the counters were purged
-  // then), except tutor 4, whose counter is 1 higher than its records.
+  // then), except tutor 4, whose counter is 1 higher than its records. The new app counts
+  // the records, so tutor 4's days missed changes from 2.5 to 1.5 and the report lists it.
   const start = attendanceDay(SEMESTER_START);
   for (const tutor of tutors) {
     tutor.attendance = attendances

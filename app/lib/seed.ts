@@ -159,7 +159,6 @@ export async function seedDatabase(options: { developerEmail?: string } = {}): P
     classes: tutor.classes,
     isActive: tutor.isActive,
     pastSessionCount: tutor.pastSessionCount,
-    daysMissedAdjustment: 0,
     createdAt: now,
     updatedAt: now,
   }));

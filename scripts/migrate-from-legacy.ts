@@ -9,7 +9,8 @@
 //   a laptop); --from and --to name databases on it. If the legacy database is on another
 //   cluster, put that connection string in LEGACY_MONGODB_URI.
 // - It never writes to --from: it only reads, so it is safe while the legacy app runs.
-// - --semester-start: days missed count from this date ("YYYY-MM-DD").
+// - --semester-start: days missed count from this date ("YYYY-MM-DD"). They come only from the
+//   attendance records; the report lists every tutor whose number differs from legacy's counter.
 // - --developer: gives that person the developer role (legacy's DEVELOPER_EMAILS). Repeat
 //   it for each developer.
 // - --dry-run converts everything and prints the report, but writes nothing.
@@ -530,7 +531,10 @@ async function main() {
 
     const legacyTotals = new Map<string, { sessions: number; daysMissed: number }>();
     const tutors: TutorDocument[] = [];
-    const adjustments: string[] = [];
+    // Days missed come only from the attendance records in the new app (decided
+    // 2026-12-23). Where the legacy counter disagrees with them, the number changes at
+    // cutover; these are listed so the teacher can check them against their own sheet.
+    const daysMissedChanges: string[] = [];
     for (const legacy of legacyTutors) {
       const id = legacy._id.toString();
       const where = `tutor ${label(legacy)}`;
@@ -558,8 +562,10 @@ async function main() {
       const legacyDaysMissed = Number(legacy.attendance);
       if (!Number.isFinite(legacyDaysMissed)) note('tutors whose days-missed counter isn\'t a number (taken as 0)', where);
       const legacyCounter = Number.isFinite(legacyDaysMissed) ? legacyDaysMissed : 0;
-      const daysMissedAdjustment = legacyCounter - (computedDaysMissed.get(id) ?? 0);
-      if (daysMissedAdjustment !== 0) adjustments.push(`${where}: ${daysMissedAdjustment > 0 ? '+' : ''}${daysMissedAdjustment}`);
+      const fromRecords = computedDaysMissed.get(id) ?? 0;
+      if (Math.abs(fromRecords - legacyCounter) > 1e-9) {
+        daysMissedChanges.push(`${where}: ${legacyCounter} → ${fromRecords}`);
+      }
 
       legacyTotals.set(id, { sessions: legacySessionTotal, daysMissed: legacyCounter });
       tutors.push({
@@ -575,15 +581,15 @@ async function main() {
         classes: convertClasses(legacy.classes, where),
         isActive: legacy.isActive !== false,
         pastSessionCount,
-        daysMissedAdjustment,
         createdAt: legacy._id.getTimestamp(),
         updatedAt: now,
       });
     }
 
-    // Which semester start needs the fewest adjustments? Legacy reset the counters to 0 with
-    // purge-attendance.js (or recomputed them from a date with backfill-attendance.js
-    // --since), so at the date of the last reset almost no tutor needs one.
+    // Which semester start changes the fewest tutors' days missed? Legacy reset the counters
+    // to 0 with purge-attendance.js (or recomputed them from a date with
+    // backfill-attendance.js --since), so at the date of the last reset, records and
+    // counters agree for almost everyone.
     const candidates: { day: string; tutors: number }[] = [];
     {
       const tally = new Map<string, number>();
@@ -731,10 +737,12 @@ async function main() {
       printList(details, v);
     }
 
-    console.log(`\nDays-missed adjustments (legacy counter minus the records since ${ymd(options.semesterStart)}): ${adjustments.length} tutors`);
-    printList(adjustments, v, '  ');
+    console.log(`\nDays missed that change at cutover (legacy counter → the records since ${ymd(options.semesterStart)}): ${daysMissedChanges.length} tutors`);
+    console.log('  The new app counts only the records. Check these against the teacher\'s sheet, and fix');
+    console.log('  any day that is wrong on the Admin Attendance page after cutover.');
+    printList(daysMissedChanges, v, '  ');
     if (bestStarts.length) {
-      console.log('  The semester starts that need the fewest adjustments (school days with attendance):');
+      console.log('  The semester starts that change the fewest tutors (school days with attendance):');
       for (const { day, tutors: count } of bestStarts) console.log(`    ${day}: ${count} tutors`);
     }
 
@@ -793,7 +801,8 @@ async function main() {
 
     // -------------------------------------------------------------------------------------
     // Verify: the new app's own counting code, run on the written database, must give every
-    // tutor the same total sessions and days missed as legacy.
+    // tutor the same total sessions as legacy, and the days missed the records give (the
+    // changes from legacy's counters are listed in the report above).
 
     const [sessionTotals, daysMissed] = await Promise.all([
       countSessionsByTutor(target),
@@ -806,8 +815,9 @@ async function main() {
       if (sessionTotals[id] !== legacy.sessions) {
         mismatches.push(`tutor ${label(tutor)}: total sessions ${sessionTotals[id]}, legacy ${legacy.sessions}`);
       }
-      if (Math.abs((daysMissed[id] ?? 0) - legacy.daysMissed) > 1e-9) {
-        mismatches.push(`tutor ${label(tutor)}: days missed ${daysMissed[id]}, legacy ${legacy.daysMissed}`);
+      const fromRecords = computedDaysMissed.get(id) ?? 0;
+      if (Math.abs((daysMissed[id] ?? 0) - fromRecords) > 1e-9) {
+        mismatches.push(`tutor ${label(tutor)}: days missed ${daysMissed[id]}, records ${fromRecords}`);
       }
     }
     console.log(`\nVerification (the app's counting code on "${options.to}"): ${mismatches.length} mismatches`);

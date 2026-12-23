@@ -158,7 +158,12 @@ Candidate first features (from the teacher and from what the port leaves out):
   Everything the seed may touch starts with `peer-tutor-next-dev`.
 - **The semester start date** for the final migration is chosen at cutover, which depends
   on the new team's progress. Days missed count from this date: if `purge-attendance.js`
-  was last run on 2027-01-05, use 2027-01-05.
+  was last run on 2027-01-05, use 2027-01-05. The migration report suggests dates.
+- **Days missed come only from the attendance records (2026-12-23).** The rehearsal showed
+  legacy's counter disagreeing with the records for 25 of 90 tutors, and no reset date
+  explains it. The records are taken as correct: the migration lists each tutor whose
+  number changes, and at cutover the teacher checks those against their own sheet and
+  fixes any wrong day on the Admin Attendance page.
 - **The staff exclusion is dropped.** The one account in `AUTO_TEACHER_ROLE_EXCLUSIONS`
   gets the normal teacher role, like every other staff account.
 - **Servers (2026-12-23), following `server-admin`:**

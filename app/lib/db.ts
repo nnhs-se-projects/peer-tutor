@@ -34,7 +34,6 @@ export type TutorDocument = {
   classes: string[]; // names from ALL_CLASSES
   isActive: boolean;
   pastSessionCount: number; // sessions from before the site
-  daysMissedAdjustment: number; // set by the migration; cleared by "Start a new semester"
   createdAt: Date;
   updatedAt: Date;
 };

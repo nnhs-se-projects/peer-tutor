@@ -228,8 +228,8 @@ when no lunch period's attendance is in progress.
    its number on the Releases page (`build-N`). About five minutes later, the test site
    runs it. In the repo's rulesets, change the Build rule's target from `next-port` to
    `main`.
-2. **Stop the legacy app.** First, write down the legacy leaderboard's top 3 and the
-   days missed of five tutors from its tutor table. Then, on `se-prod`:
+2. **Stop the legacy app.** First, write down the legacy leaderboard's top 3, and export
+   the tutor table (its Absences column is legacy's days missed). Then, on `se-prod`:
 
    ```sh
    pm2 stop peer-tutor-legacy
@@ -260,12 +260,16 @@ when no lunch period's attendance is in progress.
 7. **Smoke test** at `https://peertutor.nnhsse.org`:
    - [ ] sign in as a developer, a lead and a student
    - [ ] the leaderboard's top 3 matches what you wrote down in step 2
-   - [ ] the tutor table's days missed match it for the same five tutors
+   - [ ] the tutor table's days missed match the export, except the tutors the migration
+         report lists under "Days missed that change at cutover"
    - [ ] save attendance for one lunch period
    - [ ] claim a test request, and the email reaches the test account
-8. **Redirect the old address.** On `se-prod`, switch `peertutordev.nnhsse.org` to the
+8. **Reconcile days missed.** For each tutor in that list, compare the new number with
+   the teacher's sheet. Where the sheet is right, fix that day's record on the Admin
+   Attendance page; the number follows.
+9. **Redirect the old address.** On `se-prod`, switch `peertutordev.nnhsse.org` to the
    redirect, and check that it lands on `https://peertutor.nnhsse.org`.
-9. **Send the announcement.**
+10. **Send the announcement.**
 
 ### Rollback
 

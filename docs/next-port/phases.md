@@ -156,7 +156,9 @@ Done when:
       anomaly has a decision.
 - [ ] After the teacher's real run into `peer-tutor-rehearsal`:
   - [ ] the document counts match the report
-  - [ ] the verification reports 0 mismatches in total sessions and days missed
+  - [ ] the verification reports 0 mismatches
+  - [ ] the teacher has checked a few of the listed days-missed changes against their own
+        sheet, and agrees the records are right
   - [ ] the leaderboard's top 15 (from `fetchLeaderboard`) matches the legacy home page
   - [ ] three spot-checked sessions, requests and attendance records show the same dates
         as in the legacy app
