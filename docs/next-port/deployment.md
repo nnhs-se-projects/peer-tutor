@@ -19,7 +19,7 @@ The short version:
 | `server-admin` name | Server | Port | Address | Installed | Database |
 | --- | --- | --- | --- | --- | --- |
 | `peer-tutor-legacy` | `se-prod` | 8082 | `peertutordev.nnhsse.org` | by hand, from `main` | `test` (live) |
-| `peer-tutor` (the test site) | `se-dev` | 8089 | `peertutornextdev.nnhsse.org` | by itself, after every merge | `peer-tutor-nextdev` (placeholder data) |
+| `peer-tutor` (the test site) | `se-dev` | 8089 | `peertutornextdev.nnhsse.org` | by itself, after every merge | `peer-tutor-next-dev-testsite` (placeholder data) |
 | `peer-tutor` (live, from cutover) | `se-prod` | 8089 | `peertutor.nnhsse.org` | by hand, a build already tried on the test site | `peer-tutor` |
 
 - **`peer-tutor-legacy`** is today's Express app. `server-admin`'s
@@ -106,9 +106,9 @@ scripts read. Write it with `nano`. Values are shared through Trello and never g
 either repo.
 
 ```sh
-# Test site: the development database user, which can't read the live data
-# Live app: the production database user, and the database peer-tutor
-MONGODB_URI=mongodb+srv://<user>:<password>@<cluster host>/peer-tutor-nextdev?retryWrites=true&w=majority
+# Test site: a user and the cluster from the development Atlas project, and peer-tutor-next-dev-testsite
+# Live app: a user and the cluster from the production project, and peer-tutor
+MONGODB_URI=mongodb+srv://<user>:<password>@<cluster host>/peer-tutor-next-dev-testsite?retryWrites=true&w=majority
 # openssl rand -base64 32 (a different value on each server)
 AUTH_SECRET=
 AUTH_GOOGLE_ID=
@@ -141,8 +141,8 @@ and the school store's move has installed the `deploy --auto` line in `crontab`.
    Elastic IP.
 3. **Config.** On `se-dev`, run `git -C ~/server-admin pull` to get
    `apps/dev/peer-tutor.conf`.
-4. **Database access.** In Atlas, open the peer tutor project. Under **Network Access**,
-   add `se-dev`'s Elastic IP.
+4. **Database access.** In Atlas, open the **development** project. Under **Network
+   Access**, add `se-dev`'s Elastic IP.
 5. **Google sign-in.** Check that the new OAuth client lists
    `https://peertutornextdev.nnhsse.org/api/auth/callback/google` (see
    [README.md](README.md#answers-from-the-teacher-2026-12-22)).
@@ -153,8 +153,8 @@ and the school store's move has installed the `deploy --auto` line in `crontab`.
    nano /srv/apps/peer-tutor/shared/settings.env
    ```
 
-   Use the template above, with the development database user, `peer-tutor-nextdev`,
-   and `AUTH_URL=https://peertutornextdev.nnhsse.org`.
+   Use the template above, with a development project user and cluster,
+   `peer-tutor-next-dev-testsite`, and `AUTH_URL=https://peertutornextdev.nnhsse.org`.
 7. **Install and fill it.** `/seed` is turned off on servers, so load the placeholder
    data with the script instead, giving it your own email for the developer role:
 

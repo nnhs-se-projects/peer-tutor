@@ -246,12 +246,13 @@ leaderboard sorts all tutors by this total and shows the top 15 (the podium is t
 ## Seed data (`/seed`)
 
 `app/seed/route.ts` is the same idea as in the journal. Every developer has their own
-database (`peer-tutor-dev-<name>`), and `/seed` only touches the one named in their
+database (`peer-tutor-next-dev-<name>`), and `/seed` only touches the one named in their
 `MONGODB_URI`. It returns 403 when `NODE_ENV === 'production'`. Otherwise it calls
 `seedDatabase()` in `app/lib/seed.ts`.
 
 **`seedDatabase()` refuses to touch any database whose name doesn't start with
-`peer-tutor-dev-` and isn't `peer-tutor-nextdev`** (the test site). That keeps it away from
+`peer-tutor-next-dev`**, which covers the teacher's, each student's and the test site's.
+That keeps it away from
 `test` (the live legacy data, and the driver's default when a connection string names no
 database), `peer-tutor` and `peer-tutor-rehearsal`. It returns an error that names the
 database and changes nothing. If the name passes, it:

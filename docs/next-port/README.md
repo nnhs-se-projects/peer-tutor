@@ -101,8 +101,9 @@ legacy data. See [data-model.md](data-model.md#migration-script-scriptsmigrate-f
 - Branch from `next-port` (`feature/short-name`) and open the PR into `next-port`.
 - Read [architecture.md](architecture.md), especially
   [How to add a feature](architecture.md#how-to-add-a-feature-for-students).
-- Work against your own development database (`peer-tutor-dev-<name>` in `MONGODB_URI`
-  in `.env.local`), filled with placeholder data by visiting `/seed`. Never production.
+- Work against your own development database (`peer-tutor-next-dev-<name>` in
+  `MONGODB_URI` in `.env.local`), filled with placeholder data by visiting `/seed`.
+  Never production.
 - After your PR merges, try the feature on the test site,
   `https://peertutornextdev.nnhsse.org`, about five minutes after its build finishes.
   Ask the teacher for the role you need there.
@@ -133,20 +134,28 @@ Candidate first features (from the teacher and from what the port leaves out):
   `AUTH_GOOGLE_ID` and `AUTH_GOOGLE_SECRET` (shared via Trello). The legacy client is
   deleted at cleanup.
 - **The legacy database** is `test`, the default database on the peer-tutor Atlas cluster.
-- **Development data is placeholder data.** Every developer (each student, and Claude)
-  uses their **own** database, `peer-tutor-dev-<name>`, filled by `/seed`, so one
-  person's `/seed` never wipes another's test data. Real data never goes into a
-  development database.
+- **Development data is placeholder data.** Every student uses their **own** database,
+  `peer-tutor-next-dev-<name>`, filled by `/seed`, so one person's `/seed` never wipes
+  another's test data. The teacher and Claude share `peer-tutor-next-dev` on the
+  teacher's laptop. Real data never goes into a development database.
+- **Development databases live in a separate Atlas project (2026-12-23)**, which holds no
+  real data, so its database users can't reach `test`. Students, Claude and the test
+  site use users and the cluster from that project. Only the teacher and `se-prod` use
+  the production project's credentials.
 - **Only the teacher runs the migration against live data.** Claude builds and tests the
   script against a legacy-shaped fixture (`scripts/make-legacy-fixture.ts`, see
   [data-model.md](data-model.md#testing-the-script-the-legacy-fixture)). The teacher
   runs the dry run against `test`, and the real-data rehearsals into
   `peer-tutor-rehearsal`. The report identifies records by `_id` and leaves out names
   and emails, so it can be shared in a PR.
-- **Database names:** `peer-tutor` (production, created at cutover),
-  `peer-tutor-rehearsal` (the teacher's real-data rehearsals), `peer-tutor-dev-<name>`
-  (one per developer), `peer-tutor-nextdev` (the test site's placeholder data), and
-  `peer-tutor-legacy-fixture` (for testing the migration).
+- **Database names:**
+  - In the production project: `test` (the legacy data), `peer-tutor` (the new app's,
+    created at cutover) and `peer-tutor-rehearsal` (the teacher's real-data rehearsals).
+  - In the development project: `peer-tutor-next-dev` (the teacher's laptop, also used by
+    Claude), `peer-tutor-next-dev-<name>` (one per student), `peer-tutor-next-dev-testsite`
+    (the test site) and `peer-tutor-legacy-fixture` (for testing the migration).
+
+  Everything the seed may touch starts with `peer-tutor-next-dev`.
 - **The semester start date** for the final migration is chosen at cutover, which depends
   on the new team's progress. Days missed count from this date: if `purge-attendance.js`
   was last run on 2027-01-05, use 2027-01-05.
@@ -165,16 +174,12 @@ Candidate first features (from the teacher and from what the port leaves out):
 
 ## Open questions for the teacher
 
-- **Development credentials.** On 2026-12-23 the teacher made a `.env.local` with a
-  database user that differs from the one in `.env`. Two things remain:
-  - In Atlas, check that this user has no access to `test`: its roles should give
-    `readWrite` only on the development databases and `peer-tutor-nextdev`, not
-    `readWriteAnyDatabase`. Atlas grants access by exact database name, so each new
-    student's `peer-tutor-dev-<name>` has to be added. Giving each student their own
-    database user, with access only to their own database, also makes access easy to
-    take away. A separate free cluster for development avoids both problems.
-  - The new app reads `MONGODB_URI`, not `MONGO_URI`, and it must name a database
-    (`.../peer-tutor-dev-<name>?...`). With no name, the driver uses `test`.
+- **Development credentials.** `.env.local` (2026-12-23) names `peer-tutor-next-dev`,
+  but its connection string still has the production cluster's host, so sign-in to
+  Atlas fails. Copy the host from the development project's cluster (**Connect**,
+  **Drivers**), and keep `/peer-tutor-next-dev` after it. Each student then needs a
+  database user in the development project. Nothing there is real, so one shared user is
+  acceptable, though a user per student is easier to take away.
 - **A redirect for `peertutordev.nnhsse.org`.** Decided (2026-12-23): after cutover, the
   old address redirects to `peertutor.nnhsse.org` for the rest of the school year.
   `server-admin` has no way to make a redirect yet (`add-site` only knows apps and file

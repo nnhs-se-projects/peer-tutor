@@ -129,7 +129,7 @@ Tasks:
    1. Build `peer-tutor-legacy-fixture`. The script prints what the legacy app would
       show for it: each tutor's total sessions and days missed, and a few dates as the
       legacy pages format them.
-   2. Migrate the fixture into a scratch database (`peer-tutor-dev-claude` works) and
+   2. Migrate the fixture into `peer-tutor-next-dev` and
       check that every quirk in the fixture came out as the conversion rules say and that
       the printed numbers match.
 7. Rehearse on the live data (the teacher):
@@ -450,8 +450,8 @@ Done when:
 file in [deployment.md](deployment.md#the-settings-file) becomes `.env.production.local`.
 
 ```
-# MongoDB Atlas. Always include your own database name, e.g. .../peer-tutor-dev-jsmith?retryWrites=true
-# (with no name, the driver uses test, which is the live legacy database)
+# MongoDB Atlas, the development project. Always include your own database name,
+# e.g. .../peer-tutor-next-dev-jsmith?retryWrites=true (with no name, the driver uses test)
 MONGODB_URI=
 # Only for scripts/migrate-from-legacy.ts, if the legacy database is on another cluster
 # LEGACY_MONGODB_URI=
