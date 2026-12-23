@@ -276,8 +276,10 @@ database and changes nothing. If the name passes, it:
     leaderboard has a spread
 - returns the counts it inserted.
 
-To get the developer role in a new development database, sign in once, then set `role`
-to `'developer'` on your `users` document in Atlas. After that, use the User roles page.
+To get the developer role in a new development database, run
+`npx tsx scripts/seed.ts --developer <your email>` instead of visiting `/seed` (or sign in
+once and set `role` to `'developer'` on your `users` document in Atlas). After that, use the
+User roles page.
 
 **On the test site**, `/seed` is off because the server runs in production mode. The
 teacher runs the same seed from the server instead (see
