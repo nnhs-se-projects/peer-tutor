@@ -17,14 +17,14 @@ the same way.
 ## Status
 
 Planning is done (2026-12-21), and hosting follows the `server-admin` plan for the new
-servers (2026-12-23). Phases 0–2 are merged; phase 3 is in review.
+servers (2026-12-23). Phases 0–3 are merged; phase 4 is in progress.
 
 | Phase | PR | Status |
 | --- | --- | --- |
 | 0. Scaffold the Next.js app, move Express to `legacy/` | [#38](https://github.com/nnhs-se-projects/peer-tutor/pull/38) | merged |
 | 1. Data layer, seed route, migration script | [#39](https://github.com/nnhs-se-projects/peer-tutor/pull/39) | merged |
 | 2. Auth, roles, View As, layout and navbar | [#40](https://github.com/nnhs-se-projects/peer-tutor/pull/40) | merged; the test site waits for se-dev |
-| 3. Students and tutors: leaderboard, find a tutor, requests, sessions, expertise, my attendance | [#41](https://github.com/nnhs-se-projects/peer-tutor/pull/41) | in review |
+| 3. Students and tutors: leaderboard, find a tutor, requests, sessions, expertise, my attendance | [#41](https://github.com/nnhs-se-projects/peer-tutor/pull/41) | merged |
 | 4. Leads: take attendance, notifications, admin attendance | | not started |
 | 5. Teachers and admins: tables, tutors, user roles, admin home | | not started |
 | 6. Cutover to `peertutor.nnhsse.org` and cleanup | | not started |
