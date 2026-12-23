@@ -280,6 +280,16 @@ function buildFixture(withDuplicates: boolean) {
       { n: 14, tutor: 5, status: 'makeup', futureAbsence: '2026-12-18' },
     ]),
     record(8, attendanceDay('2026-12-10'), 6, [{ n: 15, tutor: 4, status: 'tardy' }, { n: 16, tutor: 6, status: 'absent' }]),
+    // A second record for 2026-11-18 lunch 4, stored at an odd time and saved before record
+    // 1, as early legacy versions did (with an entry for student ID 0, a placeholder). The
+    // migration keeps the most recently saved one (record 1) and drops this one.
+    {
+      ...record(9, new Date('2026-11-18T16:20:00Z'), 4, [
+        { n: 17, tutor: 1, status: 'tardy' },
+        { n: 18, tutor: null, studentId: 0, status: 'present' },
+      ]),
+      updatedAt: new Date('2026-11-18T16:20:00Z'),
+    },
   ];
 
   // Legacy counters: the weights since the semester start (the counters were purged
@@ -287,7 +297,7 @@ function buildFixture(withDuplicates: boolean) {
   const start = attendanceDay(SEMESTER_START);
   for (const tutor of tutors) {
     tutor.attendance = attendances
-      .filter((a) => a.date >= start)
+      .filter((a) => a.date >= start && !a._id.equals(A(9)))
       .flatMap((a) => a.tutors)
       .filter((entry) => entry.tutorId === tutor.tutorID)
       .reduce((sum, entry) => sum + WEIGHTS[entry.status], 0);

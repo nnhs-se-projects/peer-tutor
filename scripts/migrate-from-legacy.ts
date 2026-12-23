@@ -415,8 +415,7 @@ async function main() {
     // -------------------------------------------------------------------------------------
     // Attendance: one date rule, and entries linked to tutors by _id
 
-    const attendance: AttendanceDocument[] = [];
-    const recordKeys = new Map<string, string>();
+    const converted: AttendanceDocument[] = [];
     let attendanceDatesNotAtCst = 0;
     for (const legacy of legacyAttendance) {
       const id = legacy._id.toString();
@@ -432,25 +431,15 @@ async function main() {
       if (![4, 5, 6].includes(lunchPeriod)) {
         note('attendance records for a lunch period other than 4-6 (kept)', `attendance ${id}: "${legacy.lunchPeriod}"`);
       }
-      const key = `${ymd(date)} lunch ${lunchPeriod}`;
-      const other = recordKeys.get(key);
-      if (other) blocking.push(`attendance ${other} and ${id} are both for ${key}`);
-      recordKeys.set(key, id);
 
       const entries: AttendanceEntry[] = [];
       for (const entry of legacy.tutors ?? []) {
         const studentId = Number(entry.tutorId);
-        const tutorId = tutorIdByStudentId.get(studentId) ?? null;
-        const entryId = entry._id ?? new ObjectId();
-        if (!tutorId) {
-          note('attendance entries whose student ID matches no tutor (count toward no one, as in legacy)', `attendance ${id} entry ${entryId}`);
-        }
         const status = String(entry.status ?? '');
-        if (!isAttendanceStatus(status)) note('attendance entries with an unknown status (count as 0)', `attendance ${id} entry ${entryId}: "${status}"`);
         const futureAbsence = asDate(entry.futureAbsenceDate);
         entries.push({
-          _id: entryId,
-          tutorId,
+          _id: entry._id ?? new ObjectId(),
+          tutorId: tutorIdByStudentId.get(studentId) ?? null,
           studentId,
           firstName: String(entry.tutorFirstName ?? '').trim(),
           lastName: String(entry.tutorLastName ?? '').trim(),
@@ -461,7 +450,7 @@ async function main() {
         });
       }
       const createdAt = asDate(legacy.createdAt) ?? legacy._id.getTimestamp();
-      attendance.push({
+      converted.push({
         _id: legacy._id,
         date,
         lunchPeriod: lunchPeriod as LunchPeriod,
@@ -472,6 +461,51 @@ async function main() {
     }
     if (attendanceDatesNotAtCst) {
       note('attendance dates not at midnight Central Standard Time (06:00 UTC); read as that day in Central time', `${attendanceDatesNotAtCst} records`);
+    }
+
+    // Two records for the same day and lunch period: in legacy, saving a day again replaced
+    // its record, so the most recently saved one is kept. (Early records were stored at odd
+    // times, so a re-save, or the February 2026 import of the paper sheets, made another.)
+    const byDay = new Map<string, AttendanceDocument[]>();
+    for (const record of converted) {
+      const key = `${ymd(record.date)} lunch ${record.lunchPeriod}`;
+      byDay.set(key, [...(byDay.get(key) ?? []), record]);
+    }
+    const attendance: AttendanceDocument[] = [];
+    let droppedEntries = 0;
+    for (const [key, group] of byDay) {
+      const newestFirst = [...group].sort(
+        (a, b) => b.updatedAt.getTime() - a.updatedAt.getTime() || b._id.toString().localeCompare(a._id.toString()),
+      );
+      attendance.push(newestFirst[0]);
+      if (group.length > 1) {
+        const dropped = newestFirst.slice(1);
+        droppedEntries += dropped.reduce((sum, record) => sum + record.entries.length, 0);
+        note('attendance records for the same day and lunch period (the most recently saved one is kept; the others are dropped)',
+          `${key}: kept ${newestFirst[0]._id}, dropped ${dropped.map((r) => `${r._id} (${r.entries.length} entries)`).join(', ')}`);
+      }
+    }
+    attendance.sort((a, b) => a.date.getTime() - b.date.getTime() || a.lunchPeriod - b.lunchPeriod);
+    if (droppedEntries) note('attendance entries in the dropped duplicate records', `${droppedEntries} entries`);
+
+    // Entries that match no tutor, and entries with an unknown status, in the records kept.
+    const unmatchedDates: Date[] = [];
+    for (const record of attendance) {
+      for (const entry of record.entries) {
+        if (!entry.tutorId) {
+          unmatchedDates.push(record.date);
+          note('attendance entries whose student ID matches no tutor (count toward no one, as in legacy)', `attendance ${record._id} entry ${entry._id}`);
+        }
+        if (!isAttendanceStatus(entry.status)) {
+          note('attendance entries with an unknown status (count as 0)', `attendance ${record._id} entry ${entry._id}: "${entry.status}"`);
+        }
+      }
+    }
+    if (unmatchedDates.length) {
+      const times = unmatchedDates.map((d) => d.getTime());
+      const afterStart = unmatchedDates.filter((d) => d >= options.semesterStart).length;
+      note('attendance entries whose student ID matches no tutor: when',
+        `${unmatchedDates.length} entries dated ${ymd(new Date(Math.min(...times)))} to ${ymd(new Date(Math.max(...times)))}; ${afterStart} on or after the semester start`);
     }
 
     // Days missed from the migrated records, as the new app will count them.
@@ -546,6 +580,33 @@ async function main() {
         updatedAt: now,
       });
     }
+
+    // Which semester start needs the fewest adjustments? Legacy reset the counters to 0 with
+    // purge-attendance.js (or recomputed them from a date with backfill-attendance.js
+    // --since), so at the date of the last reset almost no tutor needs one.
+    const candidates: { day: string; tutors: number }[] = [];
+    {
+      const tally = new Map<string, number>();
+      const countDifferences = () =>
+        legacyTutors.filter((tutor) => {
+          const id = tutor._id.toString();
+          return Math.abs((tally.get(id) ?? 0) - legacyTotals.get(id)!.daysMissed) > 1e-9;
+        }).length;
+      const newestFirst = [...attendance].sort((a, b) => b.date.getTime() - a.date.getTime());
+      for (let i = 0; i < newestFirst.length; i++) {
+        const record = newestFirst[i];
+        for (const entry of record.entries) {
+          if (!entry.tutorId) continue;
+          const id = entry.tutorId.toString();
+          tally.set(id, (tally.get(id) ?? 0) + statusWeight(entry.status));
+        }
+        const next = newestFirst[i + 1];
+        if (!next || next.date.getTime() !== record.date.getTime()) {
+          candidates.push({ day: ymd(record.date), tutors: countDifferences() });
+        }
+      }
+    }
+    const bestStarts = [...candidates].sort((a, b) => a.tutors - b.tutors || b.day.localeCompare(a.day)).slice(0, 5);
 
     // -------------------------------------------------------------------------------------
     // Tutoring requests
@@ -672,6 +733,10 @@ async function main() {
 
     console.log(`\nDays-missed adjustments (legacy counter minus the records since ${ymd(options.semesterStart)}): ${adjustments.length} tutors`);
     printList(adjustments, v, '  ');
+    if (bestStarts.length) {
+      console.log('  The semester starts that need the fewest adjustments (school days with attendance):');
+      for (const { day, tutors: count } of bestStarts) console.log(`    ${day}: ${count} tutors`);
+    }
 
     console.log('\nUsers by role:');
     for (const role of ROLES) {

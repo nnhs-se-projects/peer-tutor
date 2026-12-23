@@ -327,13 +327,16 @@ Only the teacher runs it against the live `test` database. Claude tests it again
   (`sessionHistory.length + pastSessionCount`, and the `attendance` counter), and prints
   the number of mismatches. It must be 0.
 - **Blocking anomalies** stop it before it writes anything (the dry run lists them all):
-  two legacy tutors with the same email or the same student ID once normalized, a tutor
-  with no email or no numeric student ID, and two attendance records that land on the
-  same day and lunch period once their dates are converted. The unique indexes can't store
-  them, so they have to be fixed in the legacy app (or in the legacy database, by the
-  teacher) first.
+  two legacy tutors with the same email or the same student ID once normalized, or a
+  tutor with no email or no numeric student ID. The unique indexes can't store them, so
+  they have to be fixed in the legacy app (or in the legacy database, by the teacher)
+  first.
 - Everything else unusual is reported and handled by the rules below. A session without a
   valid date and a request without a valid preferred date are skipped and listed.
+- **It suggests a semester start.** Legacy reset the counters with `purge-attendance.js`
+  (or recomputed them from a date with `backfill-attendance.js --since`), so at the date
+  of the last reset almost no tutor needs a `daysMissedAdjustment`. The report lists the
+  attendance days that would leave the fewest adjustments.
 - **The report holds no student data.** It identifies records by `_id` and gives counts,
   so the teacher can paste it into a PR. `--verbose` adds names and emails, for the
   teacher's own use.
@@ -347,7 +350,7 @@ Conversions:
 | `tutors.tutorFirstName`, `tutorLastName`, `tutorID` | `firstName`, `lastName` (trimmed), `studentId` |
 | `tutors.grade`, `lunchPeriod` | Numbers. Values outside 9–12 or 4–6 are reported |
 | `tutors.daysAvailable` | Kept if in `WEEKDAYS`; anything else is dropped and reported |
-| `tutors.classes` and every `class` field | Matched to `ALL_CLASSES` ignoring case and extra spaces, and stored with the catalog's spelling. Names with no match are kept as they are and reported (they still display, but won't match a request) |
+| `tutors.classes` and every `class` field | Matched to `ALL_CLASSES` ignoring case and spaces, and stored with the catalog's spelling. Names with no match are kept as they are and reported (they still display, but won't match a request) |
 | `tutors.isActive` missing | `true` |
 | `tutors.role`, `teachers`, the `--developer` emails | `users`; see the next table |
 | `tutors.sessionHistory` | Each listed session that exists gets `tutorId` set to this tutor (a session claimed by two tutors is reported, and the first wins) |
@@ -366,6 +369,7 @@ Conversions:
 | `tutoringrequests.studentID`, `additionalNotes` | `studentNumber`, `notes` |
 | `tutoringrequests.preferredDate` | The same UTC calendar day at 12:00 UTC |
 | `attendances.date` (midnight UTC−6) | The calendar day it was stored for (date − 6 hours, read in UTC) at 12:00 UTC. Values not at 06:00 UTC are counted in the report |
+| Two `attendances` records for the same day and lunch period once converted | The most recently saved one is kept and the others are dropped (listed with their entry counts). In legacy, saving a day again replaced its record; early versions stored dates at odd times, so a re-save, or the February 2026 import of the paper sheets, made a second one instead |
 | `attendances.tutors[].tutorId` (student ID number) | `studentId`, plus `tutorId` = the `_id` of the tutor with that student ID, or `null` (reported; these entries can't count toward anyone's days missed, which matches legacy, where the counter update found no tutor) |
 | `attendances.tutors[].futureAbsenceDate` | The same UTC calendar day at 12:00 UTC |
 | Mongoose `__v` | Dropped |
@@ -412,7 +416,8 @@ The fixture contains at least one of every case the conversion rules handle:
   string), and a `sessionDate` that isn't at 12:00 UTC
 - requests in every status, direct ones included, with string lunch periods
 - attendance records at midnight CST from before and after the semester start, every
-  status, a future makeup, and an entry whose student ID matches no tutor; days-missed
+  status, a future makeup, an entry whose student ID matches no tutor, and a second
+  record for one day and lunch period, saved earlier at an odd time; days-missed
   counters that agree with the records, except for one tutor whose counter is off (so the
   migration has to create an adjustment)
 - `__v`, `tutorLeader`, a `loginSessions` collection and one unused collection

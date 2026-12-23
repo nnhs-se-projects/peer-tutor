@@ -444,8 +444,9 @@ export const ALL_CLASSES: readonly string[] = [
   ...new Set(DEPARTMENTS.flatMap((department) => COURSES[department].classes)),
 ];
 
-// "  ap   STATISTICS " and "AP Statistics" are the same class.
-const classKey = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase();
+// "  ap   STATISTICS ", "AP Statistics" and "APStatistics" are the same class: case and
+// spaces are ignored (no two catalog classes differ only in those).
+const classKey = (name: string) => name.replace(/\s+/g, '').toLowerCase();
 const CLASSES_BY_KEY = new Map(ALL_CLASSES.map((name) => [classKey(name), name]));
 
 // The catalog's spelling of a class name, or null if it isn't in the catalog.
