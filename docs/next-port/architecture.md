@@ -99,7 +99,8 @@ app/
     users/         role-select.tsx, add-user-form.tsx
 auth.config.ts  auth.ts  proxy.ts  next.config.ts  eslint.config.mjs  tsconfig.json  postcss.config.mjs
 public/img/                     peer-tutoring-logo.png, huskie-leaderboard.png (from legacy assets/img)
-scripts/                        migrate-from-legacy.ts
+scripts/                        migrate-from-legacy.ts, make-legacy-fixture.ts (for testing the migration;
+                                deleted after cutover)
 legacy/                         the Express app, kept for reference until phase 6
 ```
 

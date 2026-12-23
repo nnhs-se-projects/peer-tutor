@@ -83,8 +83,9 @@ Done when:
 
 ## Phase 1 — Data layer, seed, migration
 
-**Goal:** typed access to every collection, a development seed, and a migration that has
-been rehearsed against the live legacy data.
+**Goal:** typed access to every collection, a development seed, and a migration that
+Claude has tested on a legacy-shaped fixture and the teacher has rehearsed on the live
+legacy data. Claude never reads the live database.
 
 Tasks:
 1. Write the database plumbing in `app/lib/`:
@@ -110,19 +111,30 @@ Tasks:
    - `app/seed/route.ts`, which returns 403 in production
 5. Write `scripts/migrate-from-legacy.ts` to the spec in
    [data-model.md](data-model.md#migration-script-scriptsmigrate-from-legacyts).
-6. Rehearse the migration:
-   1. Dry-run it from the legacy database (`test`, unless the teacher says otherwise).
+6. Write `scripts/make-legacy-fixture.ts` to the spec in
+   [data-model.md](data-model.md#testing-the-script-the-legacy-fixture), and test the
+   migration with it (Claude):
+   1. Build `peer-tutor-legacy-fixture`. The script prints what the legacy app would
+      show for it: each tutor's total sessions and days missed, and a few dates as the
+      legacy pages format them.
+   2. Migrate the fixture into a scratch database (`peer-tutor-dev-claude` works) and
+      check that every quirk in the fixture came out as the conversion rules say and that
+      the printed numbers match.
+7. Rehearse on the live data (the teacher):
+   1. `npx tsx scripts/migrate-from-legacy.ts --from test --to peer-tutor-rehearsal --semester-start <date> --dry-run`.
       The script only reads `--from`, so the live database is safe.
-   2. Review the report with the teacher. Decide each anomaly: fix the rule, fix the
-      legacy data, or accept it.
-   3. Run it into `peer-tutor-dev` (or into a scratch database, if students will use
-      placeholder data; see the README's open questions).
+   2. Share the report in the phase 1 PR (it has `_id`s and counts, no names). Decide
+      each anomaly with Claude: fix the rule, fix the legacy data, or accept it.
+   3. Run it for real into `peer-tutor-rehearsal`, and check the result with the new app
+      pointed at that database.
 
 Done when:
 - [ ] `/seed` on an empty database returns counts. Running it again gives the same result.
-- [ ] The `--dry-run` report on the legacy data has been reviewed, and every anomaly has a
-      decision.
-- [ ] After a real run:
+- [ ] On the fixture (Claude): every quirk the fixture contains is converted by its rule
+      and appears in the report, and the verification reports 0 mismatches.
+- [ ] The teacher's `--dry-run` report on the live data has been reviewed, and every
+      anomaly has a decision.
+- [ ] After the teacher's real run into `peer-tutor-rehearsal`:
   - [ ] the document counts match the report
   - [ ] the verification reports 0 mismatches in total sessions and days missed
   - [ ] the leaderboard's top 15 (from `fetchLeaderboard`) matches the legacy home page
@@ -136,6 +148,9 @@ Done when:
 
 **Goal:** Google sign-in for district accounts, per-request roles, View As, and the real
 navbar.
+
+Before starting: the teacher creates the new Google OAuth client (see
+[README.md](README.md#answers-from-the-teacher-2026-12-22)) and shares its ID and secret.
 
 Tasks:
 1. Add the auth files:
@@ -366,15 +381,16 @@ Done when:
 gone. **When:** the teacher decides, based on the new team's progress.
 
 Preparation (before cutover day):
-1. Google Cloud console: give the web OAuth client a secret and the redirect URIs listed
-   in [README.md](README.md#open-questions-for-the-teacher). Record the client ID and
-   secret.
+1. Google Cloud console: check that the new OAuth client (created before phase 2) lists
+   `https://peertutordev.nnhsse.org/api/auth/callback/google`, and that its ID and secret
+   are in Trello for `.env.production.local`.
 2. EC2:
    - Check that `node -v` is at least 20.9 (Next 16 requires it), while the legacy app,
      if it still runs, uses a version it works with.
    - Check there's enough memory for `next build` next to the school store and the other
      pm2 apps. Add swap if the instance has 1 GB or less.
-   - Find the legacy app's pm2 name and port.
+   - Confirm how the server's checkout is updated. The runbook assumes `peerTutorDev`
+     runs from a clone of this repo that is updated with `git pull` on `main`.
 3. Write `ecosystem.config.cjs` at the repo root. It is committed and holds no secrets;
    the secrets live in `.env.production.local` on the server:
 
@@ -383,7 +399,7 @@ Preparation (before cutover day):
      apps: [{
        name: 'peer-tutor',
        script: 'node_modules/next/dist/bin/next',
-       args: 'start -p <legacy port>',
+       args: 'start -p 8082',
        exec_mode: 'fork',
        instances: 1,
        env: { NODE_ENV: 'production', TZ: 'America/Chicago' },
@@ -391,20 +407,23 @@ Preparation (before cutover day):
    };
    ```
 
-   Reusing the legacy app's port means the existing nginx `proxy_pass` doesn't change.
+   Port 8082 is the legacy app's (pm2 name `peerTutorDev`), so the existing nginx
+   `proxy_pass` doesn't change. Using a different pm2 name means both apps can stay
+   registered with pm2, which makes rollback one command each.
 4. nginx: forward `Host`, `X-Forwarded-For` and `X-Forwarded-Proto`. With
    `AUTH_TRUST_HOST=true`, NextAuth uses the forwarded host.
 5. Rehearse on the server: build in a separate directory, start it on a spare port, and
-   click through the checklists of phases 3–5 against a fresh migration into
-   `peer-tutor-dev`.
+   click through the checklists of phases 3–5 against a fresh migration (by the teacher)
+   into `peer-tutor-rehearsal`.
 6. Choose the `--semester-start` date with the teacher.
 
 Cutover runbook:
 1. Announce a short downtime **after school** (no lunch periods, so no attendance in
    progress).
 2. Take an Atlas snapshot or `mongodump` of the legacy database.
-3. `pm2 stop <legacy app name>`.
-4. `npx tsx scripts/migrate-from-legacy.ts --from <legacy db> --to peer-tutor --semester-start <date> --force`.
+3. `pm2 stop peerTutorDev`.
+4. The teacher runs
+   `npx tsx scripts/migrate-from-legacy.ts --from test --to peer-tutor --semester-start <date> --force`.
    Read the report: the verification must show 0 mismatches.
 5. Put the new database in `MONGODB_URI` in `.env.production.local`, with the other
    variables below.
@@ -417,12 +436,15 @@ Cutover runbook:
    - [ ] save attendance for one lunch period
    - [ ] claim a test request with `EMAIL_MODE=send`, sent to a test account
 8. **Rollback** if anything is wrong: `pm2 stop peer-tutor`, check out the commit before
-   the merge in the legacy directory, then `pm2 start <legacy app>`. The legacy database
-   was never modified. Anything entered in the new app since step 6 is lost.
+   the merge, run `npm ci` (the legacy dependencies), then `pm2 start peerTutorDev`. The
+   legacy database was never modified. Anything entered in the new app since step 6 is
+   lost.
 
 Cleanup (after about two weeks without problems):
-1. Delete `legacy/` and the old `.env` keys (`MONGO_URI`, `SESSION_SECRET`,
-   `GOOGLE_CLIENT_ID`, `EMAIL_SENDER`).
+1. Delete `legacy/`, `scripts/make-legacy-fixture.ts` and the old `.env` keys
+   (`MONGO_URI`, `SESSION_SECRET`, `GOOGLE_CLIENT_ID`, `EMAIL_SENDER`).
+   `pm2 delete peerTutorDev` and `pm2 save`. Delete the legacy Google client, and the
+   `peer-tutor-rehearsal` and `peer-tutor-legacy-fixture` databases.
 2. Rewrite `README.md` for students: what the app does, setup (`.env.local`, the
    development database, `/seed`), the roles and how to get them, a link to the
    architecture doc, and the "How to add a feature" walkthrough.
@@ -446,7 +468,7 @@ Done when:
 `.env.production.local` on the server.
 
 ```
-# MongoDB Atlas. Include the database name, e.g. .../peer-tutor-dev?retryWrites=true
+# MongoDB Atlas. Include your own database name, e.g. .../peer-tutor-dev-jsmith?retryWrites=true
 MONGODB_URI=
 # Only for scripts/migrate-from-legacy.ts, if the legacy database is on another cluster
 # LEGACY_MONGODB_URI=

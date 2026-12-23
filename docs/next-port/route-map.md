@@ -135,7 +135,8 @@ These are in today's code. The port fixes each one in the phase listed above.
 6. **Email addresses in code.** `roleAuth.js` grants developer and super-developer powers
    to hardcoded student emails, and `users.js` hardcodes a staff exclusion. When those
    students graduate, someone has to edit code. The port has no emails in code (the
-   migration script carries the legacy lists once).
+   migration script carries the legacy developer list once, and the staff exclusion is
+   dropped).
 7. **Case-insensitive matching everywhere.** Emails and class names are matched with
    case-insensitive regular expressions because older records were saved as typed. The
    migration normalizes them once, so the port's lookups are exact and can use indexes.

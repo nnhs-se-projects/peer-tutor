@@ -61,8 +61,8 @@ legacy data. See [data-model.md](data-model.md#migration-script-scriptsmigrate-f
 | Tables | **Every current table feature is kept:** sort by column, search within a column, and export to `.txt` and `.xlsx`. One shared client component, `DataTable`, does this for all of them. |
 | New tutors | For now, admins add tutors in the app (Add Tutor), as today. The CSV import scripts are not ported. A CSV upload page for admins is planned as a feature for the new team. |
 | Tests | No automated tests, to match the lessons. Each phase ends with a manual acceptance checklist in [phases.md](phases.md). |
-| Hosting | AWS EC2, on the same server as the school store. The app runs as a pm2 app (fork mode, 1 instance) behind the existing nginx. `peertutordev.nnhsse.org` is production. MongoDB Atlas holds a production database and a separate development database. |
-| Email in development | Email is written to the console unless `EMAIL_MODE=send`, so a development database that holds real tutors never emails them. |
+| Hosting | AWS EC2, on the same server as the school store. The app runs as a pm2 app (fork mode, 1 instance) behind the existing nginx. `peertutordev.nnhsse.org` is production. The legacy app runs under pm2 as `peerTutorDev` on port 8082; the new app takes over that port at cutover. MongoDB Atlas holds the production database, and each developer has their own development database of placeholder data (see [Answers from the teacher](#answers-from-the-teacher-2026-12-22)). |
+| Email in development | Email is written to the console unless `EMAIL_MODE=send`. Development databases hold placeholder people with `@example.com` addresses, and a real-data rehearsal still never emails real tutors or students. |
 
 ## How to use these docs
 
@@ -94,11 +94,12 @@ legacy data. See [data-model.md](data-model.md#migration-script-scriptsmigrate-f
 - Branch from `next-port` (`feature/short-name`) and open the PR into `next-port`.
 - Read [architecture.md](architecture.md), especially
   [How to add a feature](architecture.md#how-to-add-a-feature-for-students).
-- Work against the development database, never production.
+- Work against your own development database (`peer-tutor-dev-<name>` in `MONGODB_URI`
+  in `.env.local`), filled with placeholder data by visiting `/seed`. Never production.
 - If a feature changes the shape of stored data, either give the new field a default in
   the `toX()` converter or update `scripts/migrate-from-legacy.ts`. The final migration
-  at cutover rebuilds the database from legacy data, so anything that exists only in the
-  development database is lost.
+  at cutover rebuilds the database from legacy data, so a field that only your development
+  database has will be missing in production unless one of those two handles it.
 - Never change files in `legacy/`.
 
 Candidate first features (from the teacher and from what the port leaves out):
@@ -107,30 +108,45 @@ Candidate first features (from the teacher and from what the port leaves out):
 - Requesting a specific tutor from "Find a tutor" (direct requests, disabled today).
 - A "My requests" list so students can see whether a tutor has claimed their request.
 
+## Answers from the teacher (2026-12-22)
+
+- **Google OAuth client:** a **new** web client for the Next.js app, separate from the
+  Google Identity Services client the legacy app uses, so nothing done to it can break
+  live sign-in. The teacher creates it before phase 2. Type: Web application. Authorized
+  redirect URIs: `http://localhost:3000/api/auth/callback/google` and
+  `https://peertutordev.nnhsse.org/api/auth/callback/google` (no JavaScript origins
+  needed). Its ID and secret go in `AUTH_GOOGLE_ID` and `AUTH_GOOGLE_SECRET` (shared via
+  Trello). The legacy client is deleted at cleanup.
+- **The legacy database** is `test`, the default database on the peer-tutor Atlas cluster.
+- **Development data is placeholder data.** Every developer (each student, and Claude)
+  uses their **own** database, `peer-tutor-dev-<name>`, filled by `/seed`, so one
+  person's `/seed` never wipes another's test data. Real data never goes into a
+  development database.
+- **Only the teacher runs the migration against live data.** Claude builds and tests the
+  script against a legacy-shaped fixture (`scripts/make-legacy-fixture.ts`, see
+  [data-model.md](data-model.md#testing-the-script-the-legacy-fixture)). The teacher
+  runs the dry run against `test`, and the real-data rehearsals into
+  `peer-tutor-rehearsal`. The report identifies records by `_id` and leaves out names
+  and emails, so it can be shared in a PR.
+- **Database names:** `peer-tutor` (production, created at cutover),
+  `peer-tutor-rehearsal` (the teacher's real-data rehearsals), `peer-tutor-dev-<name>`
+  (one per developer), and `peer-tutor-legacy-fixture` (for testing the migration).
+- **The semester start date** for the final migration is chosen at cutover, which depends
+  on the new team's progress. Days missed count from this date: if `purge-attendance.js`
+  was last run on 2027-01-05, use 2027-01-05.
+- **The staff exclusion is dropped.** The one account in `AUTO_TEACHER_ROLE_EXCLUSIONS`
+  gets the normal teacher role, like every other staff account.
+- **The legacy app on EC2** runs under pm2 as `peerTutorDev` on port 8082. The new app
+  runs as `peer-tutor` on port 8082 after cutover, so nginx needn't change.
+
 ## Open questions for the teacher
 
-- **Google OAuth client.** NextAuth needs a client *secret* and redirect URIs; today's
-  app uses only a client ID with Google Identity Services. The existing web client in
-  Google Cloud can be reused: generate a secret and add the redirect URIs
-  `http://localhost:3000/api/auth/callback/google` and
-  `https://peertutordev.nnhsse.org/api/auth/callback/google`.
-- **The legacy database.** The local `.env` connection string names no database, so the
-  legacy data is in the default `test` database on the peer-tutor Atlas cluster. Confirm
-  that this is the database peertutordev uses in production.
-- **Database names.** The proposal: `peer-tutor-dev` for development and `peer-tutor`
-  for production, both on the same cluster as `test`.
-- **What students develop against.** Real tutor and student data (names, ID numbers,
-  emails, attendance) or placeholder data? The recommendation is placeholder data from
-  `/seed` for students, with copies of the real data (made by the migration script)
-  used only for rehearsals by the teacher and Claude. If students do need real data,
-  they should all use one shared `peer-tutor-dev` database, never production.
-- **The semester start date** for the final migration (phase 6). Days missed count from
-  this date. If `purge-attendance.js` is run on 2027-01-05, use 2027-01-05.
-- **The staff account that signs in as a student.** One staff email is excluded from the
-  automatic teacher role (`AUTO_TEACHER_ROLE_EXCLUSIONS` in `server/utils/users.js`). The
-  migration gives that account the `student` role; confirm this is still wanted.
-- **Server access** for the pm2 ecosystem entry, the nginx settings and
-  `.env.production.local` at cutover (phase 6). Which port does the legacy app use on
-  EC2? The new app should reuse it so nginx needn't change.
+- **Development credentials.** Students and Claude need a `MONGODB_URI`, but the current
+  credentials can also read `test`, which holds real student names, ID numbers, emails
+  and attendance. The recommendation: a separate free Atlas cluster for development, or
+  at least a database user on this cluster with access only to the development and
+  fixture databases. Keep the current credentials for the server and the teacher.
+- **EC2 checks before cutover** (phase 6): the Node version (Next 16 needs 20.9 or newer),
+  free memory for `next build`, and how the server's checkout is updated today.
 - **Trello stories.** Once the port lands, rewrite the open stories in terms of the new
   architecture (pages, actions, data functions).
