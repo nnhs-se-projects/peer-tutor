@@ -476,9 +476,9 @@ Cleanup (after about two weeks without problems):
    (`MONGO_URI`, `SESSION_SECRET`, `GOOGLE_CLIENT_ID`, `EMAIL_SENDER`). Delete the legacy
    Google client, and the `peer-tutor-rehearsal` and `peer-tutor-legacy-fixture`
    databases.
-3. Rewrite `README.md` for students: what the app does, setup (`.env.local`, the
-   development database, `/seed`), the roles and how to get them, the test site, a link
-   to the architecture doc, and the "How to add a feature" walkthrough.
+3. Update the student `README.md` (written before cutover, for the new team): drop the
+   "Until the cutover" note, have students branch from `main` instead of `next-port`, add
+   the test site's address, and delete `legacy/README.md` with `legacy/`.
 4. Move `docs/next-port/architecture.md` and `deployment.md` to `docs/`. Mark the rest of
    `docs/next-port/` as historical.
 5. Write a full `.github/copilot-instructions.md` (or remove it in favor of `AGENTS.md`).

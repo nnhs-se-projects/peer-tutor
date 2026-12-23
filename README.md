@@ -1,206 +1,125 @@
-# Peer Tutoring App
+# NNHS Peer Tutoring
 
-> **Port in progress.** This app is being rebuilt with Next.js, following the
-> se-ec-journal-app-next lessons. See [docs/next-port/](docs/next-port/README.md) for the
-> plan and its status. Until the cutover, the Express app described below lives in
-> [`legacy/`](legacy/), and the paths below are relative to it: run it with
-> `cd legacy && npm install && npm start` (Node 24 or older: one of its dependencies
-> crashes on Node 25+).
+Naperville North's peer tutoring app. Students find a tutor or ask for help with a class.
+Tutors take requests, log their sessions and keep their expertise up to date. Tutor leads
+take attendance each lunch period and remind tutors about absences. Teachers and admins see
+the tutor and session tables, and admins manage tutors, roles and attendance records.
 
-## Overview
+It's built with the same stack and patterns as the
+[se-ec-journal-app-next](https://github.com/NNHSComputerScience/se-ec-journal-app-next)
+lessons: Next.js (App Router), TypeScript, Tailwind CSS, NextAuth with Google sign-in,
+MongoDB and zod. If you've finished the lessons, you already know how this app works.
 
-Peer Tutoring App is a role-based tutoring platform for students, tutors, tutor leaders, teachers, and admins. Users sign in with their District 203 Google account and are routed to role-specific dashboards. Tutors submit expertise and session forms, view session history and attendance profiles, and tutor leaders can take attendance for each lunch period. Teachers can browse tutor and session tables. Students can browse tutors by subject/class and submit tutoring requests.
+> **Until the cutover**, the new app lives on the `next-port` branch, and the old Express app
+> (in [`legacy/`](legacy/README.md)) still serves `peertutordev.nnhsse.org`. Work on
+> `next-port`. The plan and its status are in [docs/next-port/](docs/next-port/README.md).
 
-Live server: https://peertutordev.nnhsse.org/
+## Who can do what
 
-The UI is built with EJS templates, Tailwind CSS utility classes, and a small set of custom styles.
+Everyone signs in with their District 203 Google account. Each person has one role, and
+each role includes the ones below it.
 
-## Platform Requirements
+| Role | Who | Can |
+| --- | --- | --- |
+| Student | every student, by default | find a tutor, request tutoring |
+| Tutor | given by an admin | everything a student can, plus take requests, log sessions, edit their expertise, see their attendance |
+| Lead | given by an admin | everything a tutor can, plus take attendance, look up any tutor's attendance, send absence notices and messages |
+| Teacher | every staff account, by default | everything a student can, plus the tutor and session tables |
+| Admin | given by an admin | everything a lead and a teacher can, plus add, edit and delete tutors, change roles, see every request, fix attendance, start a new semester |
+| Developer | given by a developer | everything an admin can, plus give the developer role |
 
-External services and tools needed to run the full platform:
+Leads, teachers, admins and developers can use **View As** (the purple menu at the top
+left) to see the app as a role below their own.
 
-- **Node.js 20+ and npm** (see Toolchain Setup doc below)
-- **MongoDB** (local or hosted Atlas instance)
-- **Google Sign-In** client configured in Google Cloud (see [OAUTH_SETUP.md](legacy/OAUTH_SETUP.md))
-- **Gmail SMTP** (optional, for automated tutoring-request emails)
+## Getting started
 
-Toolchain Setup: https://docs.google.com/document/d/1wvdn-MVotuBM6wehNdPpbbOFMzmKLPxFzErH8-mkP1s/preview?tab=t.0
+You need Node.js 24 (or at least 20.9), Git and VS Code.
 
-MongoDB Compass (optional): https://www.mongodb.com/try/download/compass
+1. **Get the code** and the packages:
 
-## Local Development Setup
+   ```sh
+   git clone https://github.com/nnhs-se-projects/peer-tutor.git
+   cd peer-tutor
+   git switch next-port
+   npm install
+   ```
 
-1. Install dependencies:
-   - `npm install`
-2. Create a `.env` file in the project root (do **not** commit secrets to GitHub):
-   - `MONGO_URI=` (MongoDB connection string)
-   - `SESSION_SECRET=` (session signing secret)
-   - `EMAIL_SENDER=` (optional, Gmail address for SMTP notifications)
-   - `EMAIL_PASSWORD=` (optional, Gmail app password)
-   - `PORT=` (optional, defaults to 8082)
-   - `GOOGLE_CLIENT_ID=` (optional, defaults to the team's Google Sign-In client)
+2. **Make your settings file.** Copy `.env.example` to `.env.local` and fill it in. The
+   teacher shares the values through Trello; never commit `.env.local` (git ignores it).
 
-> Store secrets in Trello (per team process). Do not add secrets to README or GitHub.
+   - `MONGODB_URI`: the development project's connection string, **with your own database
+     name** after the host: `...mongodb.net/peer-tutor-next-dev-yourname?retryWrites=true`.
+     Each person has their own database, so your test data never collides with anyone
+     else's. Never use the production database.
+   - `AUTH_SECRET`: run `npx auth secret`, which writes one into `.env.local` for you.
+   - `AUTH_GOOGLE_ID` and `AUTH_GOOGLE_SECRET`: from Trello. [OAUTH_SETUP.md](OAUTH_SETUP.md)
+     explains them.
+   - `EMAIL_MODE=log` (already in the example): emails are printed in the terminal instead
+     of being sent.
 
-3. Start the server:
+3. **Fill your database with placeholder data and make yourself a developer**, replacing
+   the email with your own district address:
 
-   - `npm run dev` (restarts when files change) or `npm start`
+   ```sh
+   npx tsx scripts/seed.ts --developer you@stu.naperville203.org
+   ```
 
-4. Open the site at `http://localhost:8082` (or the `PORT` you set). The address must be listed as an authorized JavaScript origin for the Google client, see [OAUTH_SETUP.md](legacy/OAUTH_SETUP.md).
+   It loads 15 made-up tutors, sessions, requests and attendance (everyone has an
+   `@example.com` address, so nothing can email a real person). Run it again whenever you
+   want to start over. It only touches databases whose names start with
+   `peer-tutor-next-dev`, so it can't wipe anything real.
 
-Expected result: Google Sign-In appears, then the user lands on the role-specific homepage. Only `@naperville203.org` and `@stu.naperville203.org` accounts can sign in.
+4. **Run the app:**
 
-### Code quality
+   ```sh
+   npm run dev
+   ```
 
-- `npm run lint` / `npm run lint:fix` — ESLint
-- `npm run format` / `npm run format:check` — Prettier (files use LF line endings)
-- `npm run lint:ejs` — checks EJS templates for syntax errors
+   Open http://localhost:3000 and sign in with your district Google account. As a
+   developer you can open every page, and use View As to try the others.
 
-## Development vs. Production
+If something goes wrong, `npx tsx scripts/check-production.ts` checks your settings and
+database connection without printing any secrets.
 
-- **Local dev**
+## Building a feature
 
-  - Runs on localhost (port 8082 unless `PORT` is set).
-  - Uses a local `.env` file for secrets.
-  - May use a local MongoDB instance.
+1. **Start from `next-port`:** `git switch next-port && git pull`, then
+   `git switch -c feature/short-name`.
+2. **Read [architecture.md](docs/next-port/architecture.md)** first, especially
+   [How to add a feature](docs/next-port/architecture.md#how-to-add-a-feature-for-students).
+   It walks through adding a field from the database to the screen, and lists the
+   conventions: where reads go (`app/lib/data/`), where writes go (`app/lib/actions/`), and
+   how every page and action checks the user's role with `requireRole()`.
+3. **Check your work:** `npm run lint` and `npm run build` must pass. Then try the feature
+   as every role that can reach it (View As makes this quick).
+4. **Open a pull request into `next-port`.** GitHub builds it (the **Build** check), and it
+   can't be merged until that passes. Describe what you changed and how you tested it.
 
-- **Development server (peertutordev)**
+Some rules:
 
-  - Deployed instance for demos and QA.
-  - Uses a hosted MongoDB database and server-side environment variables.
+- Never change anything in `legacy/`. It's the old app, kept for reference.
+- Use placeholder data only. Real student data never goes into a development database.
+- If your feature changes what's stored, either give the new field a default in the
+  `toX()` converter or update `scripts/migrate-from-legacy.ts`: the final migration
+  rebuilds the database from the legacy data.
 
-- **Production**
-  - Same runtime stack (Node.js + Express + MongoDB).
-  - Separate MongoDB database and OAuth credentials.
-  - Same codebase with environment-specific secrets.
+Ideas for first features are in the [port plan](docs/next-port/README.md#feature-work-by-the-new-team-before-cutover).
 
-After pulling new code on a server, run `npm install` before restarting.
+## Where things are
 
-## Architecture (High Level)
+| Path | What's there |
+| --- | --- |
+| `app/(app)/` | every signed-in page, grouped by role: `student/`, `tutor/`, `lead/`, `teacher/`, `admin/`, plus `tutors/`, `sessions/` and `leaderboard/` |
+| `app/login/` | the sign-in page |
+| `app/lib/data/` | every read from MongoDB (`fetchX()` functions) |
+| `app/lib/actions/` | every write (server actions) |
+| `app/lib/` | roles, the course catalog, dates, attendance weights, email, the database types |
+| `app/ui/` | the components, one folder per area |
+| `scripts/` | `seed.ts`, `check-production.ts`, and the migration from the legacy app (the teacher runs it) |
+| `docs/next-port/` | the plan: [architecture](docs/next-port/architecture.md), [data model](docs/next-port/data-model.md), [deployment](docs/next-port/deployment.md) |
 
-- **Backend:** Express.js server (`server.js`) with EJS templating. Login sessions are stored in MongoDB (`loginSessions` collection), so they survive restarts.
-- **Auth:** Google Sign-In verification (`server/routes/auth.js`). The role for an account is worked out in `server/utils/users.js` and re-checked every minute, so role changes apply without logging out.
-- **Permissions:** every route declares who can use it with `requireRole(...)` (`server/middleware/roleAuth.js`). `req.session.role` is always the user's real role, so any other permission check should use `getActiveRole(req.session)` to follow View As.
-- **Database:** MongoDB via Mongoose models in `server/model/`.
-- **Frontend:** EJS views in `views/` with one shared role-aware navbar (`views/include/_navbar.ejs`), Tailwind CSS + custom CSS, and page-specific client scripts in `assets/js/`. `assets/js/common.js` (loaded on every page) provides `escapeHtml` for anything built with `innerHTML`.
-- **Routing:** page and API routes in `server/routes/router.js`, attendance in `server/routes/attendance.js`, sign-in in `server/routes/auth.js`.
+## Credits
 
-Request flow (typical): Browser → Express route → Mongoose queries → render EJS view or return JSON → client JS enhances tables/forms.
-
-### Who can do what
-
-Roles inherit everything below them: developer ⊃ admin ⊃ lead ⊃ tutor ⊃ student, and admin ⊃ teacher ⊃ student.
-
-| Role    | Can                                                                                   |
-| ------- | ------------------------------------------------------------------------------------- |
-| Student | Search tutors, submit tutoring requests                                               |
-| Tutor   | Log sessions, edit their own expertise form, claim requests, see their own attendance |
-| Lead    | Take attendance, look up any tutor's attendance, send notifications to tutors         |
-| Teacher | View the tutor and session tables                                                     |
-| Admin   | Edit past attendance, add/delete tutors, change roles, see all requests               |
-
-Accounts get their role from their tutor record (`role`), from a teacher record (`admin` → admin), or default to teacher for district staff emails and student for everyone else.
-
-**View As:** leads, teachers, admins, and developers get a View As menu in the navbar listing the roles below theirs. Tutors and students don't have it. Choosing a role makes the navbar, pages, and permissions match that role until they switch back or log out. It can only go down the hierarchy, so teachers can view as students but not as tutors or leads. It changes the role, not the account, so anything submitted during View As is saved under their own account.
-
-## Data Schema (MongoDB)
-
-The following schemas are defined in `server/model/`:
-
-### Tutor
-
-- `role` (string, enum: student/tutor/lead/teacher/admin/developer)
-- `isActive` (boolean; inactive tutors sign in as students and are left off attendance)
-- `tutorFirstName` (string)
-- `tutorLastName` (string)
-- `tutorID` (number, the tutor's student ID)
-- `email` (string, the Google account they sign in with)
-- `grade` (number)
-- `returning` (boolean)
-- `lunchPeriod` (number)
-- `daysAvailable` (string[])
-- `classes` (string[])
-- `tutorLeader` (boolean)
-- `attendance` (number, days missed: absent +1, tardy +0.5, makeup −1)
-- `sessionHistory` (ObjectId[] referencing Session)
-- `pastSessionCount` (number, sessions completed before they were logged on the site)
-
-### Session
-
-- `sessionDate` (date, stored at noon UTC)
-- `tuteeName` (string)
-- `tutorName` (string)
-- `tutorId` (ObjectId referencing Tutor)
-- `sessionPeriod` (string, e.g., 4th/5th/6th/WIN)
-- `teacher` (string)
-- `department` (string)
-- `class` (string)
-- `focusOfSession` (string)
-- `workAccomplished` (string)
-- `isMakeup` (boolean)
-- Legacy fields retained for old records: `tutorFirstName`, `tutorLastName`, `tuteeFirstName`, `tuteeLastName`, `subject`, `tutorID`, `sessionPlace`, `tuteeID`, `tuteeGrade`
-
-### Teacher
-
-- `email` (string)
-- `teacherFirstName` (string)
-- `teacherLastName` (string)
-- `admin` (boolean)
-
-### TutoringRequest
-
-- Student: `studentEmail`, `studentFirstName`, `studentLastName`, `studentID`, `studentGrade`
-- Tutor (set when claimed): `tutorId` (ref Tutor), `tutorName`, `tutorEmail`
-- Request details: `requestType`, `subject`, `class`, `topic`, `preferredDate` (noon UTC), `preferredPeriod`, `additionalNotes`
-- Status flow: `status` (pending/accepted/declined/completed), `responseMessage`, `respondedAt`
-- Timestamps: `createdAt`, `updatedAt`
-
-### Attendance
-
-- `date` (date, midnight Central Standard Time)
-- `lunchPeriod` (number)
-- `tutors` (array of per-tutor records)
-  - `tutorId` (the tutor's student ID), `tutorFirstName`, `tutorLastName`, `email`, `status` (present/tardy/absent/makeup), `futureMakeup`, `futureAbsenceDate`
-- Timestamps: `createdAt`, `updatedAt`
-
-## JSON Data Files
-
-These files in `server/model/` supply dropdowns and course lists used in forms and filters.
-
-- `courses.json` — every subject with its classes and teachers. It is the only class list: student requests, the expertise form, and the session form all use it, so class names always match. Served to the browser at `/api/courses`.
-- `grades.json`, `daysOfTheWeek.json`, `lunchPeriods.json`, `newReturningOptions.json` — option lists for the forms.
-
-## Maintenance Scripts
-
-Run these from the project root with `node scripts/<name>.js`. They use `MONGO_URI` from `.env`. Student data they read lives in `scripts/data/`, which is not committed; see [scripts/data/README.md](legacy/scripts/data/README.md).
-
-- `import-tutors.js` — import tutors and attendance from the period CSVs. Never changes existing roles.
-- `import-from-csv.js` — import tutor expertise (classes and days) and attendance from exported sheets.
-- `update-session-counts.js` — set each tutor's sessions from before the site (`pastSessionCount`).
-- `migrate-session-padding.js` — one-time: moves placeholder ids that the old version of `update-session-counts.js` put in `sessionHistory` into `pastSessionCount`. Totals don't change. Safe to run more than once.
-- `backfill-attendance.js [--since YYYY-MM-DD]` — recalculate days missed from attendance records.
-- `purge-attendance.js --yes` — reset everyone's days missed to 0 (e.g. at the start of a semester).
-
-## Features (Expected Behavior)
-
-- **Role-based dashboards**: Users see tutor, student, teacher, lead, or admin pages based on their role.
-- **Tutor expertise form**: Tutors submit classes and availability for their own record. Admins can add other tutors from the tutor table.
-- **Session logging**: Tutors record tutoring sessions, which appear on the session table for teachers.
-- **Attendance tracking**: Tutor leaders record attendance per day/period; attendance records are stored and summarized.
-- **Tutor directory**: Teachers view a searchable tutor table with contact and subject info.
-- **Tutoring requests**: Students submit tutoring requests, which appear on the general request board for tutors who listed that class. Requests drop off the board after their date passes.
-- **Email notifications (optional)**: Accept/decline notifications sent to students if `EMAIL_SENDER`/`EMAIL_PASSWORD` are configured.
-
-## Sprint #1 Questions (Answered)
-
-**Should we have a session-form field for a tutor leader code to confirm the session occurred?**
-
-- Current approach: authentication and role-based access are used to validate who submits sessions. No tutor-leader code is required at this time.
-
-**What is the desired format for viewing session data (Google Sheet vs. in-app table)?**
-
-- The in-app session table is the primary format. It supports sorting/filtering and can be exported if needed.
-
-**Is logout necessary? Why would someone want to log out?**
-
-- Yes. Logout clears the session on shared devices, switches roles/accounts, and protects access to student data.
+Designed by Maksim Fedorovskiy, Om Bhide, James Wu, and Ethan Qin (MOJE), 2026, and Mika
+Chang, Izel Diaz, Rakshita Ruparel, and Jackie Yang, 2025. Rebuilt on Next.js for the
+2026–27 software engineering team.
