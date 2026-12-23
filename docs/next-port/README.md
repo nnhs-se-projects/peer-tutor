@@ -26,7 +26,7 @@ servers (2026-12-23). Phases 0–4 are merged; phase 5 is in review.
 | 2. Auth, roles, View As, layout and navbar | [#40](https://github.com/nnhs-se-projects/peer-tutor/pull/40) | merged; the test site waits for se-dev |
 | 3. Students and tutors: leaderboard, find a tutor, requests, sessions, expertise, my attendance | [#41](https://github.com/nnhs-se-projects/peer-tutor/pull/41) | merged |
 | 4. Leads: take attendance, notifications, admin attendance | [#42](https://github.com/nnhs-se-projects/peer-tutor/pull/42) | merged |
-| 5. Teachers and admins: tables, tutors, user roles, admin home | | not started |
+| 5. Teachers and admins: tables, tutors, user roles, admin home | [#43](https://github.com/nnhs-se-projects/peer-tutor/pull/43) | in review |
 | 6. Cutover to `peertutor.nnhsse.org` and cleanup | | not started |
 
 The details for each phase are in [phases.md](phases.md).
