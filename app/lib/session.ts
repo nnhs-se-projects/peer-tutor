@@ -9,9 +9,16 @@ import { auth } from '@/auth';
 import { fetchUserByEmail } from '@/app/lib/data/users';
 import { defaultRoleForEmail, hasRole, Role, viewAsRolesFor } from '@/app/lib/roles';
 
-// The httpOnly cookie that holds the View As role. It needs no signature: it is only used
-// while it names a role below the user's real role, so the most it can do is lower access.
+// The httpOnly cookie that holds the View As role, as "<role>:<when the login started>". It
+// counts only during the login it was chosen in, so signing in again (after Logout, an
+// expired session, or another person signing in on the same browser) always starts in
+// the user's own role. It needs no signature: it is only used while it names a role below
+// the user's real role, so the most it can do is lower access.
 export const VIEW_AS_COOKIE = 'viewAs';
+
+export function viewAsCookieValue(role: Role, signedInAt: number): string {
+  return `${role}:${signedInAt}`;
+}
 
 export type CurrentUser = {
   email: string;
@@ -19,6 +26,7 @@ export type CurrentUser = {
   realRole: Role; // from the users collection
   role: Role; // the one every check uses: the View As role while one is active
   viewAsRoles: Role[]; // the roles this user may view the app as
+  signedInAt: number; // when this login started (ties View As to it)
 };
 
 // The signed-in user and their role, or null when nobody is signed in. The role is looked
@@ -35,10 +43,18 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   const user = await fetchUserByEmail(email);
   const realRole = user?.role ?? defaultRoleForEmail(email);
   const viewAsRoles = viewAsRolesFor(realRole);
+  const signedInAt = session?.signedInAt ?? 0;
   const viewAs = (await cookies()).get(VIEW_AS_COOKIE)?.value;
-  const role = viewAsRoles.find((r) => r === viewAs) ?? realRole;
+  const role = viewAsRoles.find((r) => viewAs === viewAsCookieValue(r, signedInAt)) ?? realRole;
 
-  return { email, name: user?.name ?? session?.user?.name ?? email, realRole, role, viewAsRoles };
+  return {
+    email,
+    name: user?.name ?? session?.user?.name ?? email,
+    realRole,
+    role,
+    viewAsRoles,
+    signedInAt,
+  };
 });
 
 // Call at the top of every protected page and action, with the roles that may use it

@@ -4,6 +4,19 @@ import { authConfig } from './auth.config';
 import { getUsersCollection } from '@/app/lib/db';
 import { defaultRoleForEmail, isAllowedEmail } from '@/app/lib/roles';
 
+// When this login started. View As is tied to it (see app/lib/session.ts), so a new
+// sign-in never inherits a View As chosen in an earlier one.
+declare module 'next-auth' {
+  interface Session {
+    signedInAt?: number;
+  }
+}
+declare module '@auth/core/jwt' {
+  interface JWT {
+    signedInAt?: number;
+  }
+}
+
 export const { handlers, auth, signIn, signOut } = NextAuth({
   ...authConfig,
   providers: [
@@ -15,6 +28,15 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   ],
   callbacks: {
     ...authConfig.callbacks,
+    // `user` is only there on the request that signs someone in.
+    jwt({ token, user }) {
+      if (user) token.signedInAt = Date.now();
+      return token;
+    },
+    session({ session, token }) {
+      session.signedInAt = token.signedInAt ?? 0;
+      return session;
+    },
     // Runs after Google tells us who the user is. Returning false refuses the sign-in and
     // sends the user back to /login?error=AccessDenied.
     async signIn({ profile }) {

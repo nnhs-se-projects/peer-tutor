@@ -3,7 +3,7 @@
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
-import { requireRole, VIEW_AS_COOKIE } from '@/app/lib/session';
+import { requireRole, VIEW_AS_COOKIE, viewAsCookieValue } from '@/app/lib/session';
 import { ROLE_HOME, ROLES } from '@/app/lib/roles';
 
 const ViewAsSchema = z.enum(ROLES).nullable();
@@ -21,7 +21,7 @@ export async function setViewAs(role: string | null) {
     redirect(ROLE_HOME[user.realRole]);
   }
 
-  cookieStore.set(VIEW_AS_COOKIE, parsed.data, {
+  cookieStore.set(VIEW_AS_COOKIE, viewAsCookieValue(parsed.data, user.signedInAt), {
     httpOnly: true,
     sameSite: 'lax',
     secure: process.env.NODE_ENV === 'production',

@@ -321,7 +321,10 @@ their own (tutors and students don't get the menu). It works as it does today:
   leads.
 - The chosen role is kept in an httpOnly cookie, `viewAs`. The `setViewAs(role)` action
   in `actions/view-as.ts` sets or clears it (cookies can only be set in actions and route
-  handlers), then redirects to that role's home page. Signing out clears it.
+  handlers), then redirects to that role's home page. Signing out clears it, and the
+  cookie also records when the login started (`signedInAt`, set by the `jwt` callback in
+  `auth.ts`): it only counts during that login, so a new sign-in always starts in the
+  user's own role, however the last session ended.
 - `getCurrentUser()` returns `realRole`, `role` and `viewAsRoles`. **`role` is the one
   every check uses**: it's the View As role while that is still in `viewAsRolesFor(realRole)`,
   and otherwise the real role. Because the real role is read from the database on every

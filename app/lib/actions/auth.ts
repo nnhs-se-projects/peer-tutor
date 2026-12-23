@@ -4,10 +4,18 @@ import { cookies } from 'next/headers';
 import { signIn, signOut } from '@/auth';
 import { VIEW_AS_COOKIE } from '@/app/lib/session';
 
-// Only paths on this site, so a crafted link can't send someone elsewhere after sign-in.
+// Where to go after signing in: the page the user started on. proxy.ts passes it as a full
+// address (callbackUrl=http://localhost:3000/admin/attendance), so keep only its path,
+// query and hash. That also means a crafted link can only lead to a page on this site.
 function safeRedirect(value: FormDataEntryValue | null): string {
-  const path = typeof value === 'string' ? value : '';
-  return path.startsWith('/') && !path.startsWith('//') ? path : '/';
+  if (typeof value !== 'string' || !value) return '/';
+  try {
+    const url = new URL(value, 'http://localhost');
+    const path = `${url.pathname}${url.search}${url.hash}`;
+    return path.startsWith('/') && !path.startsWith('//') ? path : '/';
+  } catch {
+    return '/';
+  }
 }
 
 export async function authenticate(formData: FormData) {
