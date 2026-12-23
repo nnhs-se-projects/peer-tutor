@@ -61,12 +61,14 @@ Tasks:
      the crown animation (see [architecture.md](architecture.md#styling)).
    - `app/ui/fonts.ts`, `app/ui/button.tsx` (from the journal), `app/ui/app-logo.tsx`.
 6. Add a placeholder `page.tsx` for every page in
-   [route-map.md](route-map.md#pages-get-routes-that-rendered-ejs), each just an `<h1>`
-   inside a white card. Add `app/(app)/layout.tsx` with the logo, a static navbar that
+   [route-map.md](route-map.md#pages-get-routes-that-rendered-ejs), each a white heading
+   over a white card (`app/ui/placeholder.tsx`), with buttons to its sub-pages as the
+   legacy home pages have. Add `app/(app)/layout.tsx` with the logo, a static navbar that
    links to every page, and the footer, so the whole URL structure can be clicked through
    from day one:
    - `app/ui/navbar/navbar.tsx` and `nav-links.tsx` (the journal's `usePathname` pattern,
-     styled like `_navbar.ejs`)
+     styled like `_navbar.ejs`), and `mobile-menu.tsx` (a `<details>` menu that closes
+     when a link is followed)
    - `app/ui/footer.tsx` (the legacy credits)
    - a placeholder `app/login/page.tsx` in the legacy login card style
 7. Add `.env.example` (see [environment variables](#environment-variables)).
@@ -77,13 +79,14 @@ Tasks:
    teacher makes the Build check required for `next-port` in the repo's branch rules.
 
 Done when:
-- [ ] `npm install && npm run dev` serves `http://localhost:3000`, and every placeholder
+- [x] `npm install && npm run dev` serves `http://localhost:3000`, and every placeholder
       page in the route map loads from the navbar.
-- [ ] Side by side with the legacy app, the background, logo, navbar colors and footer
-      look the same.
-- [ ] `npm run lint` and `npm run build` pass.
-- [ ] The legacy app still starts from `legacy/` on port 8082.
-- [ ] `package.json` versions match se-ec-journal-app-next.
+- [x] Side by side with the legacy app, the background, logo, navbar colors and footer
+      look the same. (The login page was compared side by side. Legacy pages with the
+      navbar need a sign-in, so the navbar was compared against `_navbar.ejs`.)
+- [x] `npm run lint` and `npm run build` pass.
+- [x] The legacy app still starts from `legacy/` on port 8082 (on Node 24).
+- [x] `package.json` versions match se-ec-journal-app-next.
 - [ ] The PR shows a green Build check, and after the merge the Releases page has
       `build-1`.
 

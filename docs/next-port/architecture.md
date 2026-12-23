@@ -86,9 +86,9 @@ app/
     actions/                    writes ('use server'), one file per area: auth.ts, view-as.ts, requests.ts,
                                 sessions.ts, tutors.ts, attendance.ts, notifications.ts, users.ts
   ui/
-    global.css  fonts.ts  button.tsx  app-logo.tsx  login-form.tsx  footer.tsx  skeletons.tsx
-    confirm-button.tsx
-    navbar/        navbar.tsx, nav-links.tsx, view-as-menu.tsx
+    global.css  fonts.ts  button.tsx  app-logo.tsx (the logo image)  login-form.tsx  footer.tsx
+    skeletons.tsx  confirm-button.tsx  placeholder.tsx (for pages not built yet; deleted in phase 5)
+    navbar/        navbar.tsx, nav-links.tsx, mobile-menu.tsx, view-as-menu.tsx
     data-table/    data-table.tsx, export.ts
     leaderboard/   podium.tsx, leaderboard-table.tsx
     student/       find-tutor-form.tsx, tutor-results.tsx, request-form.tsx, subject-class-select.tsx
@@ -245,13 +245,20 @@ All of this lives in `app/lib/dates.ts`, a TypeScript port of `server/utils/date
   `app/ui/global.css` (Tailwind 4 `@theme`) come from the legacy CSS:
   - `tutor-orange` `#ff8800` (table headers, accents, today's date); the navbar itself
     stays Tailwind's `orange-500`, and the View As button stays `purple-700`
+  - `tutor-orange-dark` `#e65100` (the login card)
   - `tutor-blue` `#0d47a1` and `tutor-navy` `#000b24` (the background gradient and the
     leaderboard names)
   - `tutor-sky` `#1976d2` (the session and attendance table headers and buttons)
   - `tutor-green` `#2e7d32` (the spreadsheet export and Add Tutor buttons)
+- The legacy app loaded Tailwind 3 from a CDN, and Tailwind 4's palette is slightly
+  brighter. So `@theme` keeps the Tailwind 3 values of the shades legacy pages use most:
+  `orange-500` (the navbar), `blue-500` and `blue-600` (most buttons), and `purple-700`
+  and `purple-800` (View As). The journal overrides its blues the same way.
 - The patterned background (the gradient plus the orange dot and line patterns from
-  `_header.ejs`) is one class in `global.css`, applied by the root layout. The white
-  "card" panels become a `card` component class or plain Tailwind classes.
+  `_header.ejs`) is two classes in `global.css`, applied by the root layout:
+  `tutor-background` on the body and `tutor-background-lines` on the fixed layer over
+  it. The white "card" panels are plain Tailwind classes (`rounded-lg bg-white/95 p-6
+  shadow-lg`), and page headings are white over the background, as in legacy pages.
 - The leaderboard crown's bounce becomes a `@keyframes` entry in `@theme`, the way the
   journal defines `shimmer`.
 - File names are kebab-case (`expertise-form.tsx`) and components are PascalCase. Read
