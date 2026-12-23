@@ -87,7 +87,7 @@ app/
                                 sessions.ts, tutors.ts, attendance.ts, notifications.ts, users.ts
   ui/
     global.css  fonts.ts  button.tsx  app-logo.tsx (the logo image)  login-form.tsx  footer.tsx
-    skeletons.tsx  confirm-dialog.tsx (a yes/no <dialog>)  placeholder.tsx (for pages not built yet; deleted in phase 5)
+    skeletons.tsx  confirm-dialog.tsx (a yes/no <dialog>)  route-error.tsx (what each error.tsx shows)
     form-styles.ts (shared input, label and card classes)  field-errors.tsx (FieldErrors, FormMessage)
     navbar/        navbar.tsx, nav-links.tsx, view-as-menu.tsx, menu-details.tsx (the <details>
                    dropdown), links.ts (each role's links; no 'use client', so server code can use it)

@@ -1,7 +1,9 @@
 // Reads for tutoring sessions.
 import { Db, Document } from 'mongodb';
 import { getDb, getTutoringSessionsCollection, toObjectId } from '@/app/lib/db';
-import { CountsByTutor, Tutor, TutoringSession } from '@/app/lib/definitions';
+import { CountsByTutor, SessionRow, Tutor, TutoringSession } from '@/app/lib/definitions';
+import { TutoringSessionDocument } from '@/app/lib/db';
+import { focusLabel } from '@/app/lib/courses';
 import { toDateOnlyString } from '@/app/lib/dates';
 
 // Aggregation stages, run on `tutors`, that add `totalSessions`: the sessions logged on
@@ -79,5 +81,45 @@ export async function fetchSessionsForTutor(tutorId: string): Promise<TutoringSe
   } catch (error) {
     console.error('Database Error:', error);
     throw new Error("Failed to fetch the tutor's sessions.");
+  }
+}
+
+function toSessionRow(doc: TutoringSessionDocument): SessionRow {
+  return {
+    _id: doc._id.toString(),
+    date: toDateOnlyString(doc.date),
+    tuteeName: doc.tuteeName,
+    tutorName: doc.tutorName,
+    period: doc.period,
+    teacher: doc.teacher || 'Not Specified',
+    department: doc.department,
+    className: doc.className,
+    focus: focusLabel(doc.focus),
+    workAccomplished: doc.workAccomplished,
+    isMakeup: doc.isMakeup,
+  };
+}
+
+// Every session, newest first: the session table.
+export async function fetchSessions(): Promise<SessionRow[]> {
+  try {
+    const collection = await getTutoringSessionsCollection();
+    const docs = await collection.find({}).sort({ date: -1, createdAt: -1 }).toArray();
+    return docs.map(toSessionRow);
+  } catch (error) {
+    console.error('Database Error:', error);
+    throw new Error('Failed to fetch the sessions.');
+  }
+}
+
+// The most recent sessions, for the admin home.
+export async function fetchRecentSessions(limit = 10): Promise<SessionRow[]> {
+  try {
+    const collection = await getTutoringSessionsCollection();
+    const docs = await collection.find({}).sort({ date: -1, createdAt: -1 }).limit(limit).toArray();
+    return docs.map(toSessionRow);
+  } catch (error) {
+    console.error('Database Error:', error);
+    throw new Error('Failed to fetch the recent sessions.');
   }
 }
