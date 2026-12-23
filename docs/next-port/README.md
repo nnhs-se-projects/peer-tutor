@@ -23,7 +23,7 @@ servers (2026-12-23). Phases 0 and 1 are merged; phase 2 is in review.
 | --- | --- | --- |
 | 0. Scaffold the Next.js app, move Express to `legacy/` | [#38](https://github.com/nnhs-se-projects/peer-tutor/pull/38) | merged |
 | 1. Data layer, seed route, migration script | [#39](https://github.com/nnhs-se-projects/peer-tutor/pull/39) | merged |
-| 2. Auth, roles, View As, layout and navbar | | not started |
+| 2. Auth, roles, View As, layout and navbar | [#40](https://github.com/nnhs-se-projects/peer-tutor/pull/40) | in review; Google sign-in waits for the OAuth client |
 | 3. Students and tutors: leaderboard, find a tutor, requests, sessions, expertise, my attendance | | not started |
 | 4. Leads: take attendance, notifications, admin attendance | | not started |
 | 5. Teachers and admins: tables, tutors, user roles, admin home | | not started |
