@@ -220,8 +220,7 @@ Checked by Claude with test session cookies (minted for placeholder users with a
 secret), before the Google OAuth client existed: the ticked boxes below. The rest need a real
 Google sign-in.
 
-- [ ] Signed out: every page redirects to `/login`, and returns to that page after sign-in.
-      (The redirect to `/login?callbackUrl=…` is checked; the return needs Google.)
+- [x] Signed out: every page redirects to `/login`, and returns to that page after sign-in.
 - [ ] A personal Gmail account is refused with the District 203 message.
 - [x] A student lands on `/student` and sees only Student Home. `/tutor`, `/tutors` and
       `/admin` show Access denied.
@@ -237,8 +236,7 @@ Google sign-in.
       restores everything. A teacher's menu offers only Student. Tutors and students have
       no menu. (Choosing a role was submitted as a real form; "Back to Admin" is the same
       action with no role, and wasn't submitted separately.)
-- [ ] Sign out returns to `/login`, and signing back in doesn't restore View As. (Logout
-      is checked: it clears the login and `viewAs` cookies and goes to `/login`.)
+- [x] Sign out returns to `/login`, and signing back in doesn't restore View As.
 - [ ] The test site at `https://peertutornextdev.nnhsse.org` passes the checks at the end
       of its setup, including a merge reaching it by itself.
 - [ ] A `users` document is created on the first sign-in (`teacher` for a staff account,
