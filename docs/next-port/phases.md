@@ -408,7 +408,9 @@ Tasks:
    (an unchanged one is kept, so the placeholder tutors can still be edited).
 4. Build the session table (`/sessions`): Timestamp (the session date), Tutee Name, Tutor
    Name, Session Period, Specific Teacher, Department, Specific Class, Focus of Session,
-   Assignment, Makeup, newest first.
+   Assignment, Makeup, newest first. Focus of Session shows the label the session form
+   offers ("Writing enhancement or paper edit"), where legacy showed the stored code
+   (`WritingEnhancements`); the stored value is unchanged.
 5. Build the admin requests page (`/admin/requests`): status tabs (All, Pending, Accepted,
    Declined, Completed) as links that set `?status=`, and a `DataTable` with Tutor Name,
    Tutee Name, Subject, Class, Day (Preferred Date), Status, Notes.
