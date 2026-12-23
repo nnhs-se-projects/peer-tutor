@@ -320,7 +320,7 @@ migration report lists.
 - [x] A new tutor (role set to tutor in Atlas, no tutor record) fills in the expertise
       form. A record is created, and the second save updates it. Using another tutor's
       student ID is refused.
-- [ ] A tutor's attendance page shows the same total sessions as legacy, and the same days
+- [x] A tutor's attendance page shows the same total sessions as legacy, and the same days
       missed except for the tutors the migration report lists. A tutor can't look up
       someone else; a lead can. (The lookup rules are checked; the numbers need the
       rehearsal data.)
