@@ -86,6 +86,8 @@ export type FormState = {
   // What was submitted, so a form that comes back with errors can show it again (React
   // resets a form after its action runs).
   values?: Record<string, string | string[]>;
+  // A page the message refers to, e.g. the tutor who already has that ID.
+  link?: { href: string; label: string };
 };
 
 // The submitted fields of a form, for FormState.values. Fields that can repeat (checkboxes)
@@ -153,4 +155,31 @@ export type SendResult = {
   sent?: string[];
   failed?: { name: string; reason: string }[];
   errors?: Record<string, string[] | undefined>;
+};
+
+// A row of the tutor table.
+export type TutorTableRow = Tutor & { totalSessions: number; daysMissed: number };
+
+// A row of the session table (and the admin home's recent sessions).
+export type SessionRow = {
+  _id: string;
+  date: string; // "YYYY-MM-DD"
+  tuteeName: string;
+  tutorName: string;
+  period: string;
+  teacher: string;
+  department: string;
+  className: string;
+  focus: string; // the label
+  workAccomplished: string;
+  isMakeup: boolean;
+};
+
+// A row of the admin requests page.
+export type RequestRow = TutoringRequest & { studentEmail: string };
+
+// A row of the User roles page.
+export type UserRow = User & {
+  tutorStatus: 'Active' | 'Inactive' | null; // null: not a tutor
+  lastSignInAt: string | null; // ISO
 };

@@ -30,3 +30,17 @@ export function RequestListSkeleton() {
     </div>
   );
 }
+
+export function TableSkeleton({ title }: { title: string }) {
+  return (
+    <main className="mx-auto w-full max-w-[1600px] px-4 py-8">
+      <h1 className="mb-8 text-center text-4xl font-bold text-white">{title}</h1>
+      <div className={`relative overflow-hidden rounded-lg bg-white/95 p-6 shadow-lg ${shimmer}`}>
+        <div className="mb-4 h-10 w-64 rounded bg-gray-200" />
+        {Array.from({ length: 8 }, (_, i) => (
+          <div key={i} className="mb-2 h-10 rounded bg-gray-100" />
+        ))}
+      </div>
+    </main>
+  );
+}

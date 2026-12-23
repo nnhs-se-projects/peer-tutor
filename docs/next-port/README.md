@@ -17,7 +17,7 @@ the same way.
 ## Status
 
 Planning is done (2026-12-21), and hosting follows the `server-admin` plan for the new
-servers (2026-12-23). Phases 0–4 are merged; phase 5 is in progress.
+servers (2026-12-23). Phases 0–4 are merged; phase 5 is in review.
 
 | Phase | PR | Status |
 | --- | --- | --- |
