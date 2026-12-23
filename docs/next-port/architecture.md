@@ -88,7 +88,8 @@ app/
   ui/
     global.css  fonts.ts  button.tsx  app-logo.tsx (the logo image)  login-form.tsx  footer.tsx
     skeletons.tsx  confirm-button.tsx  placeholder.tsx (for pages not built yet; deleted in phase 5)
-    navbar/        navbar.tsx, nav-links.tsx, mobile-menu.tsx, view-as-menu.tsx
+    navbar/        navbar.tsx, nav-links.tsx, view-as-menu.tsx, menu-details.tsx (the <details>
+                   dropdown), links.ts (each role's links; no 'use client', so server code can use it)
     data-table/    data-table.tsx, export.ts
     leaderboard/   podium.tsx, leaderboard-table.tsx
     student/       find-tutor-form.tsx, tutor-results.tsx, request-form.tsx, subject-class-select.tsx
@@ -100,6 +101,7 @@ app/
     requests/      status-tabs.tsx
     users/         role-select.tsx, add-user-form.tsx
 auth.config.ts  auth.ts  proxy.ts  next.config.ts  eslint.config.mjs  tsconfig.json  postcss.config.mjs
+OAUTH_SETUP.md                  the Google OAuth client and the sign-in settings
 public/img/                     peer-tutoring-logo.png, huskie-leaderboard.png (from legacy assets/img)
 scripts/                        migrate-from-legacy.ts, make-legacy-fixture.ts (for testing the migration;
                                 deleted after cutover), seed.ts (placeholder data on the test site),
