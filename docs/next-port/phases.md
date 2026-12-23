@@ -216,12 +216,12 @@ Tasks:
    help.
 
 Done when:
-Checked by Claude with test session cookies (minted for placeholder users with a throwaway
-secret), before the Google OAuth client existed: the ticked boxes below. The rest need a real
-Google sign-in.
+Claude checked the role logic with test session cookies (minted for placeholder users with a
+throwaway secret) before the Google OAuth client existed; the teacher checked everything that
+needs a real Google sign-in.
 
 - [x] Signed out: every page redirects to `/login`, and returns to that page after sign-in.
-- [ ] A personal Gmail account is refused with the District 203 message.
+- [x] A personal Gmail account is refused with the District 203 message.
 - [x] A student lands on `/student` and sees only Student Home. `/tutor`, `/tutors` and
       `/admin` show Access denied.
 - [x] Tutor, lead, teacher, admin and developer accounts each land on their home page and
@@ -229,7 +229,7 @@ Google sign-in.
       has the admin's links and home page.)
 - [x] An account with no `users` document yet gets its domain's default role (student or
       teacher).
-- [ ] Change an account's role in Atlas, then reload **without signing out**: the links
+- [x] Change an account's role in Atlas, then reload **without signing out**: the links
       change.
 - [x] View As: an admin views as a tutor, and the navbar and pages match a tutor's. In
       that mode, `/admin/users` says "You can't do that in View As". "Back to Admin"
@@ -239,7 +239,7 @@ Google sign-in.
 - [x] Sign out returns to `/login`, and signing back in doesn't restore View As.
 - [ ] The test site at `https://peertutornextdev.nnhsse.org` passes the checks at the end
       of its setup, including a merge reaching it by itself.
-- [ ] A `users` document is created on the first sign-in (`teacher` for a staff account,
+- [x] A `users` document is created on the first sign-in (`teacher` for a staff account,
       `student` for a student) and isn't duplicated on the second.
 
 ## Phase 3 — Students and tutors
