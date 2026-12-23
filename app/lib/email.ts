@@ -70,3 +70,28 @@ export async function sendRequestClaimed(request: {
     ),
   });
 }
+
+// To a tutor, with their days missed so far (the lead's absence notices).
+export async function sendAbsenceNotice({ email, name, absenceCount }: { email: string; name: string; absenceCount: number }) {
+  const plural = absenceCount !== 1 ? 's' : '';
+  const asOf = new Date().toLocaleDateString('en-US', { timeZone: 'America/Chicago' });
+  await sendEmail({
+    to: email,
+    subject: `Peer Tutoring – Absence Notice (${absenceCount} missed session${plural})`,
+    text: lines(
+      `Hi ${name},`,
+      '',
+      `Our records show you have ${absenceCount} unexcused absence${plural} as of ${asOf}.`,
+      '',
+      'Please reach out to your tutor lead or program coordinator if you believe this is an error, or to arrange a makeup session.',
+      '',
+      'Thank you,',
+      'Peer Tutoring Program',
+    ),
+  });
+}
+
+// A lead's message to several tutors, as Bcc so they don't see each other's addresses.
+export async function sendTutorMessage({ bcc, subject, text }: { bcc: string[]; subject: string; text: string }) {
+  await sendEmail({ bcc, subject, text });
+}

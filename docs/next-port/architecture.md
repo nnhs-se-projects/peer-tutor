@@ -87,7 +87,7 @@ app/
                                 sessions.ts, tutors.ts, attendance.ts, notifications.ts, users.ts
   ui/
     global.css  fonts.ts  button.tsx  app-logo.tsx (the logo image)  login-form.tsx  footer.tsx
-    skeletons.tsx  confirm-button.tsx  placeholder.tsx (for pages not built yet; deleted in phase 5)
+    skeletons.tsx  confirm-dialog.tsx (a yes/no <dialog>)  placeholder.tsx (for pages not built yet; deleted in phase 5)
     form-styles.ts (shared input, label and card classes)  field-errors.tsx (FieldErrors, FormMessage)
     navbar/        navbar.tsx, nav-links.tsx, view-as-menu.tsx, menu-details.tsx (the <details>
                    dropdown), links.ts (each role's links; no 'use client', so server code can use it)
@@ -96,9 +96,8 @@ app/
     student/       find-tutor-form.tsx, tutor-results.tsx, request-form.tsx, subject-class-select.tsx
     tutor/         request-card.tsx, claim-request-form.tsx, session-form.tsx, attendance-summary.tsx
     tutors/        expertise-form.tsx, class-picker.tsx, buttons.tsx
-    attendance/    attendance-form.tsx, makeup-table.tsx, confirm-dialog.tsx, record-editor.tsx,
-                   semester-form.tsx
-    notifications/ absence-table.tsx, message-form.tsx
+    attendance/    attendance-form.tsx, makeup-table.tsx, record-editor.tsx, semester-form.tsx
+    notifications/ absence-table.tsx, notify-button.tsx, message-form.tsx
     requests/      status-tabs.tsx
     users/         role-select.tsx, add-user-form.tsx
 auth.config.ts  auth.ts  proxy.ts  next.config.ts  eslint.config.mjs  tsconfig.json  postcss.config.mjs
@@ -160,7 +159,7 @@ who opens `/login` goes to `/`, which sends them to their home page).
   - the class picker on the expertise form (search, then check classes)
   - the attendance form and the admin attendance editor
   - the tutor picker on the message form
-  - confirm-before-submit buttons (`confirm-button.tsx`)
+  - the yes/no confirm before a destructive or final action (`confirm-dialog.tsx`)
   - forms that use `useActionState`
 - Show or hide content with plain HTML where possible: `<details>`/`<summary>` for the
   mobile menu and the optional "message for the student" when claiming a request.
