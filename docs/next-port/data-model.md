@@ -245,8 +245,9 @@ leaderboard sorts all tutors by this total and shows the top 15 (the podium is t
 
 ## Seed data (`/seed`)
 
-`app/seed/route.ts` is the same idea as in the journal. It returns 403 when
-`NODE_ENV === 'production'`. Otherwise it:
+`app/seed/route.ts` is the same idea as in the journal. Every developer has their own
+database (`peer-tutor-dev-<name>`), and `/seed` only touches the one named in their
+`MONGODB_URI`. It returns 403 when `NODE_ENV === 'production'`. Otherwise it:
 - calls `ensureIndexes()`
 - clears `tutors`, `tutoringSessions`, `tutoringRequests`, `attendance` and `settings`,
   and deletes the users whose email ends in `@example.com` (the placeholder people). It
@@ -273,8 +274,11 @@ to `'developer'` on your `users` document in Atlas. After that, use the User rol
 Run it with:
 
 ```
-npx tsx scripts/migrate-from-legacy.ts --from test --to peer-tutor-dev --semester-start 2027-01-05 [--dry-run] [--force]
+npx tsx scripts/migrate-from-legacy.ts --from test --to peer-tutor-rehearsal --semester-start 2027-01-05 [--dry-run] [--force]
 ```
+
+Only the teacher runs it against the live `test` database. Claude tests it against the
+[legacy fixture](#testing-the-script-the-legacy-fixture).
 
 - It reads `MONGODB_URI` from `.env.local` for the cluster; `--from` and `--to` name
   databases on it. If the legacy database is on a different cluster, put its connection
@@ -299,6 +303,9 @@ npx tsx scripts/migrate-from-legacy.ts --from test --to peer-tutor-dev --semeste
   two legacy tutors with the same email or the same student ID once normalized. They
   have to be fixed in the legacy app (or in the legacy database, by the teacher) first.
 - Everything else unusual is reported and handled by the rules below.
+- **The report holds no student data.** It identifies records by `_id` and gives counts,
+  so the teacher can paste it into a PR. `--verbose` adds names and emails, for the
+  teacher's own use.
 
 Conversions:
 
@@ -340,23 +347,59 @@ How each person's `users` document is made, mirroring legacy `resolveUser()`:
 | An email in legacy `DEVELOPER_EMAILS` (a constant copied into the script) | `developer` |
 | An active tutor (`isActive !== false`) | That tutor's `role` (`tutor` if missing) |
 | An email in `teachers` | `admin` if `admin` is true, otherwise `teacher` |
-| An email in legacy `AUTO_TEACHER_ROLE_EXCLUSIONS` (a constant copied into the script) | `student` |
 | An inactive tutor with none of the above | The default for their domain |
 
-The first matching row wins, as in legacy. When a teacher record and an active tutor
+The first matching row wins, as in legacy. Legacy's `AUTO_TEACHER_ROLE_EXCLUSIONS` is
+dropped (decided 2026-12-22): that staff account gets the default teacher role when it
+signs in, like every other staff account. When a teacher record and an active tutor
 record disagree, the report lists them. `name` comes from the tutor record, else the
 teacher record, else the part of the email before `@`. Everyone else gets their user
 document when they first sign in.
 
 The report ends with counts per collection (legacy → new) and the verification result.
 
+### Testing the script: the legacy fixture
+
+`scripts/make-legacy-fixture.ts` lets the script be built and tested without reading live
+data. It writes a small database in the **legacy** shape, the way Mongoose stored it,
+with made-up people:
+
+```
+npx tsx scripts/make-legacy-fixture.ts --to peer-tutor-legacy-fixture [--force] [--with-duplicates]
+```
+
+The fixture contains at least one of every case the conversion rules handle:
+- emails with capital letters or spaces; class names in the wrong case, with extra
+  spaces, or not in the catalog; a day that isn't a weekday; out-of-range grades
+- active, inactive and `isActive`-missing tutors with each legacy role, a teacher record
+  for an admin and one for a teacher, one teacher who is also an active tutor with a
+  different role, and an email from the legacy developer list
+- `sessionHistory` lists with linked sessions, a session with no `tutorId`, the id of a
+  deleted session, and one session listed by two tutors; some `pastSessionCount`s
+- sessions that only have the old fields (`tuteeFirstName`, `subject`, a `tutorID`
+  string), and a `sessionDate` that isn't at 12:00 UTC
+- requests in every status, direct ones included, with string lunch periods
+- attendance records at midnight CST from before and after the semester start, every
+  status, a future makeup, and an entry whose student ID matches no tutor; days-missed
+  counters that agree with the records, except for one tutor whose counter is off (so the
+  migration has to create an adjustment)
+- `__v`, `tutorLeader`, a `loginSessions` collection and one unused collection
+
+The made-up people have obviously fake district addresses (`zz-fixture-…`), because the
+role rules depend on the domain. Nothing ever emails them: the migration sends no email.
+
+The script prints what the legacy app would show for the fixture (each tutor's total
+sessions and days missed, and a few dates as legacy formats them), so the migrated result
+can be checked against it. `--with-duplicates` adds two tutors whose emails differ only
+in case, to check that the migration refuses to write.
+
 ### Cutover order
 
 See [phases.md](phases.md#phase-6--ec2-cutover-and-cleanup) for the details:
 1. Stop the legacy app, outside school hours.
 2. Back up the legacy database.
-3. Run the migration from the legacy database into the production database, with
-   `--force` if a rehearsal left data there.
+3. The teacher runs the migration from `test` into `peer-tutor`, with `--force` if a
+   rehearsal left data there.
 4. Start the new app on the same port.
 
 The legacy database is never modified, so rolling back means starting the legacy app
