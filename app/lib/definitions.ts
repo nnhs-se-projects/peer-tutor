@@ -4,6 +4,7 @@
 // roles.ts, courses.ts and attendance.ts.
 import { Role } from '@/app/lib/roles';
 import { Grade, LunchPeriod, Weekday } from '@/app/lib/courses';
+import { AttendanceStatus } from '@/app/lib/attendance';
 
 export const REQUEST_STATUSES = ['pending', 'accepted', 'completed', 'declined'] as const;
 // 'declined' only appears on legacy records.
@@ -97,3 +98,59 @@ export function formValues(formData: FormData, lists: string[] = []): Record<str
   }
   return values;
 }
+
+// A tutor as the attendance form needs them.
+export type AttendanceTutor = {
+  _id: string;
+  firstName: string;
+  lastName: string;
+  lunchPeriod: LunchPeriod;
+  daysAvailable: Weekday[];
+  daysMissed: number;
+};
+
+export type AttendanceEntryView = {
+  _id: string;
+  tutorId: string | null;
+  studentId: number;
+  firstName: string;
+  lastName: string;
+  email: string;
+  status: AttendanceStatus;
+  futureMakeup: boolean;
+  futureAbsenceDate: string | null; // "YYYY-MM-DD"
+};
+
+// One day and lunch period's attendance.
+export type AttendanceRecord = {
+  _id: string;
+  date: string; // "YYYY-MM-DD"
+  lunchPeriod: LunchPeriod;
+  entries: AttendanceEntryView[];
+};
+
+// A tutor on the absence-notices list.
+export type TutorAbsence = {
+  _id: string;
+  name: string;
+  email: string;
+  daysMissed: number;
+};
+
+// A tutor in the "message tutors" list.
+export type TutorContact = {
+  _id: string;
+  name: string;
+  email: string;
+  lunchPeriod: LunchPeriod;
+  classes: string[];
+};
+
+// What sending emails reports back: who was reached, and who wasn't and why.
+export type SendResult = {
+  ok?: boolean;
+  message?: string | null;
+  sent?: string[];
+  failed?: { name: string; reason: string }[];
+  errors?: Record<string, string[] | undefined>;
+};

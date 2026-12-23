@@ -345,8 +345,8 @@ Tasks:
    [data-model.md](data-model.md#attendance)). The date comes from the server, and names
    and emails come from the tutor records.
 4. Build the notifications page (`/lead/notifications`):
-   - **Absence notices:** a threshold select (`?min=`, default 1). A table of tutors
-     whose days missed are at or above it, each with a Notify button bound to
+   - **Absence notices:** a threshold select (`?min=`, default 2+, as the legacy page
+     had). A table of the active tutors whose days missed are at or above it, each with a Notify button bound to
      `sendAbsenceNotices([tutorId])`, plus "Notify all" (`sendAbsenceNoticesAbove`, with
      a confirm). Results show which emails were sent and which failed.
    - **Message tutors:** `message-form.tsx`. Filter the tutors by name, lunch period and
@@ -362,26 +362,29 @@ Tasks:
      and a confirm) calling `startNewSemester`.
 6. Add `email.ts`'s `sendAbsenceNotice` and `sendTutorMessage`.
 
-Done when:
+Done when (Claude ran these in headless Chrome against placeholder data in its own
+`peer-tutor-next-dev-claude` database, on a Wednesday, with `EMAIL_MODE=log`):
 
-- [ ] On a day with tutors scheduled, the lead sees exactly the tutors scheduled today in
+- [x] On a day with tutors scheduled, the lead sees exactly the tutors scheduled today in
       their lunch period. Submit stays disabled, with the hint naming who's left, until
       every one is marked.
-- [ ] Mark one absent, one tardy and the rest present, add a makeup and a future makeup,
+- [x] Mark one absent, one tardy and the rest present, add a makeup and a future makeup,
       confirm, and land on the lead home with the saved message. Reloading the page shows
       the marks. Days missed change by +1, +0.5 and −1 on the tutor table (phase 5) or the
       tutor's attendance page.
-- [ ] Save the same lunch period again with one mark changed: there is still one record,
+- [x] Save the same lunch period again with one mark changed: there is still one record,
       and days missed reflect only the new marks.
-- [ ] Two windows submit the same lunch period at once: one record, correct counts.
-- [ ] The export of the attendance table opens in Excel and Google Sheets.
-- [ ] Admin: open yesterday's record, change a status, and save. Days missed update.
-- [ ] Start a new semester today: every tutor's days missed becomes 0, and today's marks
+- [x] Two windows submit the same lunch period at once: one record, correct counts.
+- [ ] The export of the attendance table opens in Excel and Google Sheets. (Both files
+      download, and the `.xlsx` reads back with exceljs, with its two sheets; opening them in
+      Excel and Sheets needs the teacher.)
+- [x] Admin: open yesterday's record, change a status, and save. Days missed update.
+- [x] Start a new semester today: every tutor's days missed becomes 0, and today's marks
       count again once saved. Earlier records are still visible on the admin page.
-- [ ] Absence notices: the threshold filters the list; Notify and Notify all log one email
+- [x] Absence notices: the threshold filters the list; Notify and Notify all log one email
       per tutor. A message to three tutors logs one email with three Bcc addresses. Adding
       a non-tutor address by replaying the request is refused.
-- [ ] As a tutor, the lead pages and `saveAttendance` are refused; as a lead, the admin
+- [x] As a tutor, the lead pages and `saveAttendance` are refused; as a lead, the admin
       attendance page and `updateAttendanceStatuses` are refused.
 
 ## Phase 5 — Teachers and admins
