@@ -88,6 +88,7 @@ app/
   ui/
     global.css  fonts.ts  button.tsx  app-logo.tsx (the logo image)  login-form.tsx  footer.tsx
     skeletons.tsx  confirm-button.tsx  placeholder.tsx (for pages not built yet; deleted in phase 5)
+    form-styles.ts (shared input, label and card classes)  field-errors.tsx (FieldErrors, FormMessage)
     navbar/        navbar.tsx, nav-links.tsx, view-as-menu.tsx, menu-details.tsx (the <details>
                    dropdown), links.ts (each role's links; no 'use client', so server code can use it)
     data-table/    data-table.tsx, export.ts
@@ -204,7 +205,11 @@ Each file starts with `'use server'`. Every action follows the same five steps:
    It goes outside the `try`, as in the journal.
 
 Forms use `useActionState(action, initialState)` and show field errors under each input
-with `aria-describedby`. Row buttons (claim, delete, notify) use `action.bind(null, id)`
+with `aria-describedby`. React resets a form after its action runs, so an action that
+returns errors also returns `values: formValues(formData)` (from `definitions.ts`), and the
+form uses them as its `defaultValue`s: nobody has to retype a whole form because of one
+mistake. Filters that only change what a page shows (Find a tutor, the attendance lookup)
+are GET forms from `next/form`, so the choice lands in the URL (`?subject=&class=`). Row buttons (claim, delete, notify) use `action.bind(null, id)`
 inside a small `<form>`, like the journal's `DeleteEntry`. Two client components, the
 attendance form and the admin attendance editor, call their action directly with a typed
 argument instead of `FormData` (see [The attendance form](#the-attendance-form)); they

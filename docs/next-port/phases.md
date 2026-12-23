@@ -287,25 +287,30 @@ Tasks:
    get a student ID box (`?studentId=`) to look anyone up; for tutors, asking for someone
    else shows "You can only view your own attendance."
 
-Done when:
-- [ ] The leaderboard matches the legacy home page.
+Done when (Claude ran these in headless Chrome against placeholder data, in its own
+`peer-tutor-next-dev-claude` database; the comparisons with legacy need the teacher):
+
+- [ ] The leaderboard matches the legacy home page. (Its numbers come from the same
+      counting code the migration checked; the side-by-side look needs the teacher.)
 - [ ] Find a tutor lists the same tutors as legacy for three classes, and never an
-      inactive tutor.
-- [ ] As a student, submit a request for tomorrow. A request dated yesterday is refused
+      inactive tutor. (Checked against the placeholder data, inactive tutors included; the
+      comparison with legacy needs the teacher.)
+- [x] As a student, submit a request for tomorrow. A request dated yesterday is refused
       with a message under the date field. A class that isn't in the subject is refused.
-- [ ] As a tutor whose classes include that class, the request is on the board; a tutor
+- [x] As a tutor whose classes include that class, the request is on the board; a tutor
       without the class doesn't see it. Claim it with a message: the console
       (`EMAIL_MODE=log`) shows the student's email, and the request moves to My requests.
       A second tutor claiming it from an old page gets "no longer available".
-- [ ] Log the session from the request. The form is filled in, the session appears in the
+- [x] Log the session from the request. The form is filled in, the session appears in the
       tutor's history and on the leaderboard count, and the request becomes `completed`.
-- [ ] Log a session without a request, as a makeup.
-- [ ] A new tutor (role set to tutor in Atlas, no tutor record) fills in the expertise
+- [x] Log a session without a request, as a makeup.
+- [x] A new tutor (role set to tutor in Atlas, no tutor record) fills in the expertise
       form. A record is created, and the second save updates it. Using another tutor's
       student ID is refused.
 - [ ] My attendance shows the same numbers as legacy. A tutor can't look up someone
-      else; a lead can.
-- [ ] As a student, the `claimRequest` and `logSession` actions are refused, even when
+      else; a lead can. (The lookup rules are checked; the numbers against legacy need the
+      teacher.)
+- [x] As a student, the `claimRequest` and `logSession` actions are refused, even when
       called by replaying the request with the browser dev tools.
 
 ## Phase 4 — Leads and attendance
