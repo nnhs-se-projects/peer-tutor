@@ -740,7 +740,8 @@ async function main() {
     console.log(`\nDays missed that change at cutover (legacy counter → the records since ${ymd(options.semesterStart)}): ${daysMissedChanges.length} tutors`);
     console.log('  The new app counts only the records. Check these against the teacher\'s sheet, and fix');
     console.log('  any day that is wrong on the Admin Attendance page after cutover.');
-    printList(daysMissedChanges, v, '  ');
+    // Always the whole list: the teacher reconciles every one of these at cutover.
+    printList(daysMissedChanges, true, '  ');
     if (bestStarts.length) {
       console.log('  The semester starts that change the fewest tutors (school days with attendance):');
       for (const { day, tutors: count } of bestStarts) console.log(`    ${day}: ${count} tutors`);

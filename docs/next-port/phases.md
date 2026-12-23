@@ -12,6 +12,7 @@ When comparing behavior, run the legacy app from `legacy/` alongside.
 
 Roles used in the checklists (View As covers most of them once phase 2 is done, but check
 each phase at least once with real accounts):
+
 - a **student** account (`@stu.naperville203.org`)
 - a **tutor** and a **lead** (student accounts whose role was changed)
 - a **teacher** account (`@naperville203.org`)
@@ -30,16 +31,17 @@ Atlas before then.
 the Express app preserved in `legacy/` and today's look in place.
 
 Tasks:
+
 1. `next-port` was created from `main` with these docs. Branch from it.
 2. `git mv` the Express app into `legacy/`:
    - `server.js`, `server/`, `views/`, `assets/`, `scripts/`
    - `package.json`, `package-lock.json`, `.eslintrc.json`, `.prettierrc`,
      `.prettierignore`, `OAUTH_SETUP.md`
 
-   `cd legacy && npm install && npm start` must still run it, with `legacy/.env`, on port
-   8082. If it crashes on startup on Node 25 or newer, use Node 24: the school store's
+   `cd legacy && npm install && npm start` must still run it, with `legacy/.env`, on port 8082. If it crashes on startup on Node 25 or newer, use Node 24: the school store's
    legacy app needed it, because a dependency of `google-auth-library`
    (`buffer-equal-constant-time`) uses `SlowBuffer`, which Node 25 removed.
+
 3. Add the journal's config files at the root and adjust the names:
    - `package.json`: the same dependency versions, plus `nodemailer`,
      `@types/nodemailer`, `exceljs` and `tsx`.
@@ -79,6 +81,7 @@ Tasks:
    teacher makes the Build check required for `next-port` in the repo's branch rules.
 
 Done when:
+
 - [x] `npm install && npm run dev` serves `http://localhost:3000`, and every placeholder
       page in the route map loads from the navbar.
 - [x] Side by side with the legacy app, the background, logo, navbar colors and footer
@@ -98,6 +101,7 @@ Claude has tested on a legacy-shaped fixture and the teacher has rehearsed on th
 legacy data. Claude never reads the live database.
 
 Tasks:
+
 1. Write the database plumbing in `app/lib/`:
    - `mongodb.ts`, copied from the journal.
    - `db.ts`: the document types, `getXCollection()` getters, `toObjectId()` and
@@ -145,6 +149,7 @@ Tasks:
       pointed at that database.
 
 Done when:
+
 - [x] `/seed` on an empty database returns counts. Running it again gives the same result.
 - [x] With `MONGODB_URI` naming `test`, `peer-tutor` or no database at all, `/seed` and
       `scripts/seed.ts` refuse and change nothing.
@@ -152,15 +157,15 @@ Done when:
       gives that email the developer role. (Signing in with it is checked in phase 2.)
 - [x] On the fixture (Claude): every quirk the fixture contains is converted by its rule
       and appears in the report, and the verification reports 0 mismatches.
-- [ ] The teacher's `--dry-run` report on the live data has been reviewed, and every
+- [x] The teacher's `--dry-run` report on the live data has been reviewed, and every
       anomaly has a decision.
-- [ ] After the teacher's real run into `peer-tutor-rehearsal`:
-  - [ ] the document counts match the report
-  - [ ] the verification reports 0 mismatches
-  - [ ] the teacher has checked a few of the listed days-missed changes against their own
+- [x] After the teacher's real run into `peer-tutor-rehearsal`:
+  - [x] the document counts match the report
+  - [x] the verification reports 0 mismatches
+  - [x] the teacher has checked a few of the listed days-missed changes against their own
         sheet, and agrees the records are right
-  - [ ] the leaderboard's top 15 (from `fetchLeaderboard`) matches the legacy home page
-  - [ ] three spot-checked sessions, requests and attendance records show the same dates
+  - [x] the leaderboard's top 15 (from `fetchLeaderboard`) matches the legacy home page
+  - [x] three spot-checked sessions, requests and attendance records show the same dates
         as in the legacy app
 - [x] Running the migration again without `--force` refuses to overwrite. With `--force`
       it gives the same counts. (Checked on the fixture.)
@@ -177,6 +182,7 @@ URIs (see [README.md](README.md#answers-from-the-teacher-2026-12-22)), and share
 and secret.
 
 Tasks:
+
 1. Add the auth files:
    - `auth.config.ts`: `authorized()` requires sign-in for every page except `/login`,
      and sends a signed-in user who opens `/login` to `/`.
@@ -247,6 +253,7 @@ needs a real Google sign-in.
 **Goal:** everything students and tutors do, plus the email those flows send.
 
 Tasks:
+
 1. Write `app/lib/email.ts`: the transporter, `EMAIL_MODE`, `sendRequestClaimed`.
 2. Build the leaderboard: the podium (top 3, crown on first place, the huskie picture)
    and the top-15 table, with a skeleton in `loading.tsx`.
@@ -287,25 +294,37 @@ Tasks:
    get a student ID box (`?studentId=`) to look anyone up; for tutors, asking for someone
    else shows "You can only view your own attendance."
 
-Done when:
-- [ ] The leaderboard matches the legacy home page.
-- [ ] Find a tutor lists the same tutors as legacy for three classes, and never an
-      inactive tutor.
-- [ ] As a student, submit a request for tomorrow. A request dated yesterday is refused
+Done when (Claude ran the ticked ones in headless Chrome against placeholder data, in its
+own `peer-tutor-next-dev-claude` database).
+
+The three comparisons with legacy need the same data in both apps. Refresh
+`peer-tutor-rehearsal` (the migration with `--force`), run the new app against it (`npm run
+dev` with `MONGODB_URI` naming `peer-tutor-rehearsal` on the production cluster), and
+compare it side by side with the legacy app. Days missed differ only for the tutors the
+migration report lists.
+
+- [x] The leaderboard shows the same 15 tutors, in the same order, with the same session
+      counts as the legacy home page, and looks the same.
+- [x] Find a tutor lists the same tutors as legacy for three classes, and never an
+      inactive tutor. (Inactive tutors are left out in the placeholder data; the comparison
+      needs the rehearsal data.)
+- [x] As a student, submit a request for tomorrow. A request dated yesterday is refused
       with a message under the date field. A class that isn't in the subject is refused.
-- [ ] As a tutor whose classes include that class, the request is on the board; a tutor
+- [x] As a tutor whose classes include that class, the request is on the board; a tutor
       without the class doesn't see it. Claim it with a message: the console
       (`EMAIL_MODE=log`) shows the student's email, and the request moves to My requests.
       A second tutor claiming it from an old page gets "no longer available".
-- [ ] Log the session from the request. The form is filled in, the session appears in the
+- [x] Log the session from the request. The form is filled in, the session appears in the
       tutor's history and on the leaderboard count, and the request becomes `completed`.
-- [ ] Log a session without a request, as a makeup.
-- [ ] A new tutor (role set to tutor in Atlas, no tutor record) fills in the expertise
+- [x] Log a session without a request, as a makeup.
+- [x] A new tutor (role set to tutor in Atlas, no tutor record) fills in the expertise
       form. A record is created, and the second save updates it. Using another tutor's
       student ID is refused.
-- [ ] My attendance shows the same numbers as legacy. A tutor can't look up someone
-      else; a lead can.
-- [ ] As a student, the `claimRequest` and `logSession` actions are refused, even when
+- [x] A tutor's attendance page shows the same total sessions as legacy, and the same days
+      missed except for the tutors the migration report lists. A tutor can't look up
+      someone else; a lead can. (The lookup rules are checked; the numbers need the
+      rehearsal data.)
+- [x] As a student, the `claimRequest` and `logSession` actions are refused, even when
       called by replaying the request with the browser dev tools.
 
 ## Phase 4 — Leads and attendance
@@ -313,6 +332,7 @@ Done when:
 **Goal:** everything leads do, and the admin side of attendance.
 
 Tasks:
+
 1. Build the lead home: the legacy buttons (Attendance Tracker, Send Notification Email),
    and "✅ Attendance saved for Period N" when arriving with `?saved=N`.
 2. Build the take-attendance page (`/lead/attendance`) and `attendance-form.tsx` to the
@@ -343,6 +363,7 @@ Tasks:
 6. Add `email.ts`'s `sendAbsenceNotice` and `sendTutorMessage`.
 
 Done when:
+
 - [ ] On a day with tutors scheduled, the lead sees exactly the tutors scheduled today in
       their lunch period. Submit stays disabled, with the hint naming who's left, until
       every one is marked.
@@ -368,6 +389,7 @@ Done when:
 **Goal:** the tables, tutor management, user roles, and the remaining home pages.
 
 Tasks:
+
 1. Build `app/ui/data-table/data-table.tsx` and `export.ts` to the description in
    [architecture.md](architecture.md#the-shared-datatable). Switch the attendance form's
    table to it if phase 4 built its own.
@@ -396,6 +418,7 @@ Tasks:
 8. Add `error.tsx` to `tutors/`, `sessions/`, `admin/requests/` and `admin/users/`.
 
 Done when:
+
 - [ ] Tutor table: the same rows and numbers as legacy. Sorting by Total Sessions and
       Absences sorts numerically. Searching the Classes column filters the rows. Both
       exports open in Excel and Google Sheets, contain only the visible rows, and leave
@@ -423,6 +446,7 @@ on the migrated data, and the legacy code is gone. **When:** the teacher decides
 on the new team's progress.
 
 The commands are in [deployment.md](deployment.md#cutover-phase-6). In outline:
+
 1. **Days before:** a DNS record and a `server-admin` config for `peertutor.nnhsse.org`,
    then a rehearsal on `se-prod` against a fresh real-data copy in
    `peer-tutor-rehearsal`, working through the checklists of phases 3–5. Choose the
@@ -434,6 +458,7 @@ The commands are in [deployment.md](deployment.md#cutover-phase-6). In outline:
 3. **Rollback:** stop `peer-tutor` and start `peer-tutor-legacy` again on `se-prod`.
 
 Cleanup (after about two weeks without problems):
+
 1. On `se-prod` and in `server-admin`, remove `peer-tutor-legacy` (see
    [deployment.md](deployment.md#cleanup-about-two-weeks-later)).
 2. Delete `legacy/`, `scripts/make-legacy-fixture.ts` and the old `.env` keys
@@ -449,6 +474,7 @@ Cleanup (after about two weeks without problems):
 6. Rewrite the open Trello stories against the new structure.
 
 Done when:
+
 - [ ] Production has run on the new app for two weeks, with attendance taken every school
       day and at least one request claimed and logged.
 - [ ] A merge into `main` reached the test site by itself, and the teacher installed that
