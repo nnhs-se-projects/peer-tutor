@@ -88,7 +88,8 @@ app/
   ui/
     global.css  fonts.ts  button.tsx  app-logo.tsx (the logo image)  login-form.tsx  footer.tsx
     skeletons.tsx  confirm-button.tsx  placeholder.tsx (for pages not built yet; deleted in phase 5)
-    navbar/        navbar.tsx, nav-links.tsx, mobile-menu.tsx, view-as-menu.tsx
+    navbar/        navbar.tsx, nav-links.tsx, view-as-menu.tsx, menu-details.tsx (the <details>
+                   dropdown), links.ts (each role's links; no 'use client', so server code can use it)
     data-table/    data-table.tsx, export.ts
     leaderboard/   podium.tsx, leaderboard-table.tsx
     student/       find-tutor-form.tsx, tutor-results.tsx, request-form.tsx, subject-class-select.tsx
@@ -100,6 +101,7 @@ app/
     requests/      status-tabs.tsx
     users/         role-select.tsx, add-user-form.tsx
 auth.config.ts  auth.ts  proxy.ts  next.config.ts  eslint.config.mjs  tsconfig.json  postcss.config.mjs
+OAUTH_SETUP.md                  the Google OAuth client and the sign-in settings
 public/img/                     peer-tutoring-logo.png, huskie-leaderboard.png (from legacy assets/img)
 scripts/                        migrate-from-legacy.ts, make-legacy-fixture.ts (for testing the migration;
                                 deleted after cutover), seed.ts (placeholder data on the test site),
@@ -319,7 +321,10 @@ their own (tutors and students don't get the menu). It works as it does today:
   leads.
 - The chosen role is kept in an httpOnly cookie, `viewAs`. The `setViewAs(role)` action
   in `actions/view-as.ts` sets or clears it (cookies can only be set in actions and route
-  handlers), then redirects to that role's home page. Signing out clears it.
+  handlers), then redirects to that role's home page. Signing out clears it, and the
+  cookie also records when the login started (`signedInAt`, set by the `jwt` callback in
+  `auth.ts`): it only counts during that login, so a new sign-in always starts in the
+  user's own role, however the last session ended.
 - `getCurrentUser()` returns `realRole`, `role` and `viewAsRoles`. **`role` is the one
   every check uses**: it's the View As role while that is still in `viewAsRolesFor(realRole)`,
   and otherwise the real role. Because the real role is read from the database on every

@@ -1,6 +1,8 @@
+import { Suspense } from 'react';
 import { Metadata } from 'next';
 import AppLogo from '@/app/ui/app-logo';
 import Footer from '@/app/ui/footer';
+import LoginForm from '@/app/ui/login-form';
 
 export const metadata: Metadata = {
   title: 'Log in',
@@ -9,7 +11,7 @@ export const metadata: Metadata = {
 export default function LoginPage() {
   return (
     <>
-      <AppLogo />
+      <AppLogo href="/" />
       <main className="flex grow justify-center p-4 pb-16">
         <div className="w-full max-w-100 self-start rounded-lg border border-white/20 bg-tutor-orange-dark p-8 shadow-2xl backdrop-blur-[5px]">
           <div className="mb-8 text-center">
@@ -17,10 +19,9 @@ export default function LoginPage() {
             <h1 className="mb-8 text-4xl font-bold text-white">NNHS LOGIN</h1>
             <div className="mx-auto h-1 w-24 bg-white" />
           </div>
-          {/* Phase 2 replaces this with the journal's LoginForm (Google sign-in). */}
-          <p className="text-center text-white">
-            Placeholder: Google sign-in is added in phase 2.
-          </p>
+          <Suspense>
+            <LoginForm />
+          </Suspense>
           <div className="mt-12 border-t border-white/20 pt-6 text-center">
             <p className="text-sm text-white/70">District 203 account access required.</p>
           </div>

@@ -3,28 +3,15 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import clsx from 'clsx';
+import { Role } from '@/app/lib/roles';
+import { NAV_LINKS } from '@/app/ui/navbar/links';
 
-// The navbar's links, with the legacy labels and emoji. Phase 2 shows each role only its
-// own links, in the legacy order; until then, every link is shown.
-const links = [
-  { name: 'Admin Home', href: '/admin', icon: '⭐' },
-  { name: 'User Roles', href: '/admin/users', icon: '👥' },
-  { name: 'Tutor Requests', href: '/admin/requests', icon: '📩' },
-  { name: 'Attendance', href: '/admin/attendance', icon: '📊' },
-  { name: 'Teacher Home', href: '/teacher', icon: '🍎' },
-  { name: 'Lead Home', href: '/lead', icon: '🏆' },
-  { name: 'Tutor Home', href: '/tutor', icon: '📚' },
-  { name: 'Student Home', href: '/student', icon: '✏️' },
-  { name: 'Session Table', href: '/sessions', icon: '🗂️' },
-  { name: 'Tutor Table', href: '/tutors', icon: '📋' },
-  { name: 'Leaderboard', href: '/leaderboard', icon: '🏅' },
-];
-
-export default function NavLinks({ mobile = false }: { mobile?: boolean }) {
+// The links for a role (the View As role while one is active), marking the current page.
+export default function NavLinks({ role, mobile = false }: { role: Role; mobile?: boolean }) {
   const pathname = usePathname();
   return (
     <>
-      {links.map((link) => {
+      {NAV_LINKS[role].map((link) => {
         const active = pathname === link.href;
         if (mobile) {
           return (

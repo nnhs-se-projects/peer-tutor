@@ -1,11 +1,14 @@
 import { Metadata } from 'next';
 import Placeholder from '@/app/ui/placeholder';
+import { requireRole } from '@/app/lib/session';
 
 export const metadata: Metadata = {
   title: 'Tutor Attendance',
 };
 
-export default function Page() {
+export default async function Page() {
+  await requireRole('tutor');
+
   return (
     <Placeholder
       title="Tutor Attendance"

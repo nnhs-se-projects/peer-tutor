@@ -1,19 +1,9 @@
-import Placeholder from '@/app/ui/placeholder';
+import { redirect } from 'next/navigation';
+import { requireRole } from '@/app/lib/session';
+import { ROLE_HOME } from '@/app/lib/roles';
 
-export default function Page() {
-  return (
-    <Placeholder
-      title="Home"
-      phase={2}
-      description="Phase 2 sends each signed-in user from here to their own home page. Until then, this page links to every home page."
-      links={[
-        { label: 'Student Home', href: '/student' },
-        { label: 'Tutor Home', href: '/tutor' },
-        { label: 'Lead Home', href: '/lead' },
-        { label: 'Teacher Home', href: '/teacher' },
-        { label: 'Admin Home', href: '/admin' },
-        { label: 'Leaderboard', href: '/leaderboard' },
-      ]}
-    />
-  );
+// "/" sends each user to their role's home page (the View As role's while one is active).
+export default async function Page() {
+  const user = await requireRole('student');
+  redirect(ROLE_HOME[user.role]);
 }
