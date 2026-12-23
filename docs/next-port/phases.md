@@ -71,6 +71,10 @@ Tasks:
    - a placeholder `app/login/page.tsx` in the legacy login card style
 7. Add `.env.example` (see [environment variables](#environment-variables)).
 8. Add a short note at the top of `README.md`: "Port in progress — see docs/next-port/".
+9. Copy `app-workflow/build.yml` from the `server-admin` repo to
+   `.github/workflows/build.yml`, with its branch line changed to `branches: [next-port]`
+   (see [deployment.md](deployment.md#builds-on-github)). After this PR merges, the
+   teacher makes the Build check required for `next-port` in the repo's branch rules.
 
 Done when:
 - [ ] `npm install && npm run dev` serves `http://localhost:3000`, and every placeholder
@@ -80,6 +84,8 @@ Done when:
 - [ ] `npm run lint` and `npm run build` pass.
 - [ ] The legacy app still starts from `legacy/` on port 8082.
 - [ ] `package.json` versions match se-ec-journal-app-next.
+- [ ] The PR shows a green Build check, and after the merge the Releases page has
+      `build-1`.
 
 ## Phase 1 — Data layer, seed, migration
 
@@ -106,9 +112,15 @@ Tasks:
    - `attendance.ts` (`fetchDaysMissed`)
    - `settings.ts` (`fetchSemesterStart`)
    - `leaderboard.ts` (`fetchLeaderboard`)
-4. Add the seed:
+4. Add the seed (see [data-model.md](data-model.md#seed-data-seed)):
    - `app/lib/placeholder-data.ts`
-   - `app/seed/route.ts`, which returns 403 in production
+   - `app/lib/seed.ts`: `seedDatabase()`, which refuses any database that isn't a
+     development or test site database
+   - `app/seed/route.ts`, which returns 403 in production and otherwise calls
+     `seedDatabase()`
+   - `scripts/seed.ts` (`--developer <email>`), for the test site, where `/seed` is off
+   - `scripts/load-env.ts`, copied from the school store: scripts read
+     `.env.production.local` on a server and `.env.local` on a laptop
 5. Write `scripts/migrate-from-legacy.ts` to the spec in
    [data-model.md](data-model.md#migration-script-scriptsmigrate-from-legacyts).
 6. Write `scripts/make-legacy-fixture.ts` to the spec in
@@ -130,6 +142,10 @@ Tasks:
 
 Done when:
 - [ ] `/seed` on an empty database returns counts. Running it again gives the same result.
+- [ ] With `MONGODB_URI` naming `test`, `peer-tutor` or no database at all, `/seed` and
+      `scripts/seed.ts` refuse and change nothing.
+- [ ] `npx tsx scripts/seed.ts --developer <email>` gives the same counts as `/seed`, and
+      that email signs in as a developer (once phase 2 is done).
 - [ ] On the fixture (Claude): every quirk the fixture contains is converted by its rule
       and appears in the report, and the verification reports 0 mismatches.
 - [ ] The teacher's `--dry-run` report on the live data has been reviewed, and every
@@ -149,8 +165,9 @@ Done when:
 **Goal:** Google sign-in for district accounts, per-request roles, View As, and the real
 navbar.
 
-Before starting: the teacher creates the new Google OAuth client (see
-[README.md](README.md#answers-from-the-teacher-2026-12-22)) and shares its ID and secret.
+Before starting: the teacher creates the new Google OAuth client, with all three redirect
+URIs (see [README.md](README.md#answers-from-the-teacher-2026-12-22)), and shares its ID
+and secret.
 
 Tasks:
 1. Add the auth files:
@@ -183,6 +200,13 @@ Tasks:
    gating is in place before the pages are built.
 6. Rewrite `OAUTH_SETUP.md` for NextAuth: the client secret, the redirect URIs, and
    `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET` and `AUTH_SECRET`.
+7. Write `scripts/check-production.ts`, as in the school store: it checks the settings,
+   the database connection and the database name without printing secrets, and exits
+   with code 1 if something needs fixing. `EMAIL_USER` and `EMAIL_PASSWORD` are required
+   only when `EMAIL_MODE=send`. It warns when the database is `test` (the legacy one).
+8. After the merge, the teacher sets up the test site
+   ([deployment.md](deployment.md#set-up-the-test-site-end-of-phase-2)), with Claude's
+   help.
 
 Done when:
 - [ ] Signed out: every page redirects to `/login`, and returns to that page after sign-in.
@@ -198,6 +222,8 @@ Done when:
       restores everything. A teacher's menu offers only Student. Tutors and students have
       no menu.
 - [ ] Sign out returns to `/login`, and signing back in doesn't restore View As.
+- [ ] The test site at `https://peertutornextdev.nnhsse.org` passes the checks at the end
+      of its setup, including a merge reaching it by itself.
 - [ ] A `users` document is created on the first sign-in (`teacher` for a staff account,
       `student` for a student) and isn't duplicated on the second.
 
@@ -375,87 +401,43 @@ Done when:
       by email, then sign in as them: they have that role.
 - [ ] As a teacher, every admin page and admin action is refused.
 
-## Phase 6 — EC2 cutover and cleanup
+## Phase 6 — Cutover and cleanup
 
-**Goal:** the Next.js app serves production on the migrated data, and the legacy code is
-gone. **When:** the teacher decides, based on the new team's progress.
+**Goal:** the Next.js app serves leads and tutors at `peertutor.nnhsse.org` on `se-prod`,
+on the migrated data, and the legacy code is gone. **When:** the teacher decides, based
+on the new team's progress.
 
-Preparation (before cutover day):
-1. Google Cloud console: check that the new OAuth client (created before phase 2) lists
-   `https://peertutordev.nnhsse.org/api/auth/callback/google`, and that its ID and secret
-   are in Trello for `.env.production.local`.
-2. EC2:
-   - Check that `node -v` is at least 20.9 (Next 16 requires it), while the legacy app,
-     if it still runs, uses a version it works with.
-   - Check there's enough memory for `next build` next to the school store and the other
-     pm2 apps. Add swap if the instance has 1 GB or less.
-   - Confirm how the server's checkout is updated. The runbook assumes `peerTutorDev`
-     runs from a clone of this repo that is updated with `git pull` on `main`.
-3. Write `ecosystem.config.cjs` at the repo root. It is committed and holds no secrets;
-   the secrets live in `.env.production.local` on the server:
-
-   ```js
-   module.exports = {
-     apps: [{
-       name: 'peer-tutor',
-       script: 'node_modules/next/dist/bin/next',
-       args: 'start -p 8082',
-       exec_mode: 'fork',
-       instances: 1,
-       env: { NODE_ENV: 'production', TZ: 'America/Chicago' },
-     }],
-   };
-   ```
-
-   Port 8082 is the legacy app's (pm2 name `peerTutorDev`), so the existing nginx
-   `proxy_pass` doesn't change. Using a different pm2 name means both apps can stay
-   registered with pm2, which makes rollback one command each.
-4. nginx: forward `Host`, `X-Forwarded-For` and `X-Forwarded-Proto`. With
-   `AUTH_TRUST_HOST=true`, NextAuth uses the forwarded host.
-5. Rehearse on the server: build in a separate directory, start it on a spare port, and
-   click through the checklists of phases 3–5 against a fresh migration (by the teacher)
-   into `peer-tutor-rehearsal`.
-6. Choose the `--semester-start` date with the teacher.
-
-Cutover runbook:
-1. Announce a short downtime **after school** (no lunch periods, so no attendance in
-   progress).
-2. Take an Atlas snapshot or `mongodump` of the legacy database.
-3. `pm2 stop peerTutorDev`.
-4. The teacher runs
-   `npx tsx scripts/migrate-from-legacy.ts --from test --to peer-tutor --semester-start <date> --force`.
-   Read the report: the verification must show 0 mismatches.
-5. Put the new database in `MONGODB_URI` in `.env.production.local`, with the other
-   variables below.
-6. Merge `next-port` into `main`, then on the server run
-   `git pull && npm ci && npm run build && pm2 start ecosystem.config.cjs && pm2 save`.
-7. Smoke test:
-   - [ ] sign in as a developer, a lead and a student
-   - [ ] the leaderboard's top 3 matches the legacy app
-   - [ ] the tutor table's absences match the legacy table for five tutors
-   - [ ] save attendance for one lunch period
-   - [ ] claim a test request with `EMAIL_MODE=send`, sent to a test account
-8. **Rollback** if anything is wrong: `pm2 stop peer-tutor`, check out the commit before
-   the merge, run `npm ci` (the legacy dependencies), then `pm2 start peerTutorDev`. The
-   legacy database was never modified. Anything entered in the new app since step 6 is
-   lost.
+The commands are in [deployment.md](deployment.md#cutover-phase-6). In outline:
+1. **Days before:** a DNS record and a `server-admin` config for `peertutor.nnhsse.org`,
+   then a rehearsal on `se-prod` against a fresh real-data copy in
+   `peer-tutor-rehearsal`, working through the checklists of phases 3–5. Choose the
+   `--semester-start` date.
+2. **Cutover day, after school:** merge `next-port` into `main` (the build workflow
+   switches back to `main`). Stop `peer-tutor-legacy` and back up `test`. Install the
+   merge's build on `se-prod`, migrate from `test` into `peer-tutor`, switch the settings
+   to `peer-tutor` with `EMAIL_MODE=send`, smoke test, and announce the new address.
+3. **Rollback:** stop `peer-tutor` and start `peer-tutor-legacy` again on `se-prod`.
 
 Cleanup (after about two weeks without problems):
-1. Delete `legacy/`, `scripts/make-legacy-fixture.ts` and the old `.env` keys
-   (`MONGO_URI`, `SESSION_SECRET`, `GOOGLE_CLIENT_ID`, `EMAIL_SENDER`).
-   `pm2 delete peerTutorDev` and `pm2 save`. Delete the legacy Google client, and the
-   `peer-tutor-rehearsal` and `peer-tutor-legacy-fixture` databases.
-2. Rewrite `README.md` for students: what the app does, setup (`.env.local`, the
-   development database, `/seed`), the roles and how to get them, a link to the
-   architecture doc, and the "How to add a feature" walkthrough.
-3. Move `docs/next-port/architecture.md` to `docs/architecture.md`. Mark the rest of
+1. On `se-prod` and in `server-admin`, remove `peer-tutor-legacy` (see
+   [deployment.md](deployment.md#cleanup-about-two-weeks-later)).
+2. Delete `legacy/`, `scripts/make-legacy-fixture.ts` and the old `.env` keys
+   (`MONGO_URI`, `SESSION_SECRET`, `GOOGLE_CLIENT_ID`, `EMAIL_SENDER`). Delete the legacy
+   Google client, and the `peer-tutor-rehearsal` and `peer-tutor-legacy-fixture`
+   databases.
+3. Rewrite `README.md` for students: what the app does, setup (`.env.local`, the
+   development database, `/seed`), the roles and how to get them, the test site, a link
+   to the architecture doc, and the "How to add a feature" walkthrough.
+4. Move `docs/next-port/architecture.md` and `deployment.md` to `docs/`. Mark the rest of
    `docs/next-port/` as historical.
-4. Write a full `.github/copilot-instructions.md` (or remove it in favor of `AGENTS.md`).
-5. Rewrite the open Trello stories against the new structure.
+5. Write a full `.github/copilot-instructions.md` (or remove it in favor of `AGENTS.md`).
+6. Rewrite the open Trello stories against the new structure.
 
 Done when:
 - [ ] Production has run on the new app for two weeks, with attendance taken every school
       day and at least one request claimed and logged.
+- [ ] A merge into `main` reached the test site by itself, and the teacher installed that
+      build on `se-prod` with `deploy peer-tutor build-N`.
 - [ ] `main` contains no Express code. `npm run lint` and `npm run build` pass on `main`.
 - [ ] A student who has finished the journal lessons can follow the README to a running
       local copy without help.
@@ -464,11 +446,12 @@ Done when:
 
 ## Environment variables
 
-`.env.example` (phase 0). Development uses `.env.local`; production uses
-`.env.production.local` on the server.
+`.env.example` (phase 0). Development uses `.env.local`. On the servers, the settings
+file in [deployment.md](deployment.md#the-settings-file) becomes `.env.production.local`.
 
 ```
-# MongoDB Atlas. Include your own database name, e.g. .../peer-tutor-dev-jsmith?retryWrites=true
+# MongoDB Atlas. Always include your own database name, e.g. .../peer-tutor-dev-jsmith?retryWrites=true
+# (with no name, the driver uses test, which is the live legacy database)
 MONGODB_URI=
 # Only for scripts/migrate-from-legacy.ts, if the legacy database is on another cluster
 # LEGACY_MONGODB_URI=
@@ -477,8 +460,9 @@ MONGODB_URI=
 AUTH_SECRET=
 AUTH_GOOGLE_ID=
 AUTH_GOOGLE_SECRET=
-# Production only (behind nginx):
+# Servers only (behind nginx):
 # AUTH_TRUST_HOST=true
+# AUTH_URL=https://peertutornextdev.nnhsse.org
 
 # Email (Gmail account + 16-character app password)
 EMAIL_USER=

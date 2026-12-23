@@ -247,7 +247,14 @@ leaderboard sorts all tutors by this total and shows the top 15 (the podium is t
 
 `app/seed/route.ts` is the same idea as in the journal. Every developer has their own
 database (`peer-tutor-dev-<name>`), and `/seed` only touches the one named in their
-`MONGODB_URI`. It returns 403 when `NODE_ENV === 'production'`. Otherwise it:
+`MONGODB_URI`. It returns 403 when `NODE_ENV === 'production'`. Otherwise it calls
+`seedDatabase()` in `app/lib/seed.ts`.
+
+**`seedDatabase()` refuses to touch any database whose name doesn't start with
+`peer-tutor-dev-` and isn't `peer-tutor-nextdev`** (the test site). That keeps it away from
+`test` (the live legacy data, and the driver's default when a connection string names no
+database), `peer-tutor` and `peer-tutor-rehearsal`. It returns an error that names the
+database and changes nothing. If the name passes, it:
 - calls `ensureIndexes()`
 - clears `tutors`, `tutoringSessions`, `tutoringRequests`, `attendance` and `settings`,
   and deletes the users whose email ends in `@example.com` (the placeholder people). It
@@ -269,6 +276,18 @@ database (`peer-tutor-dev-<name>`), and `/seed` only touches the one named in th
 To get the developer role in a new development database, sign in once, then set `role`
 to `'developer'` on your `users` document in Atlas. After that, use the User roles page.
 
+**On the test site**, `/seed` is off because the server runs in production mode. The
+teacher runs the same seed from the server instead (see
+[deployment.md](deployment.md#set-up-the-test-site-end-of-phase-2)):
+
+```
+npx tsx scripts/seed.ts --developer <email>
+```
+
+It calls `seedDatabase()`, so the same database-name check applies. `--developer`
+creates or updates that email's `users` document with the developer role, so the test
+site has someone who can hand out roles.
+
 ## Migration script (`scripts/migrate-from-legacy.ts`)
 
 Run it with:
@@ -280,8 +299,10 @@ npx tsx scripts/migrate-from-legacy.ts --from test --to peer-tutor-rehearsal --s
 Only the teacher runs it against the live `test` database. Claude tests it against the
 [legacy fixture](#testing-the-script-the-legacy-fixture).
 
-- It reads `MONGODB_URI` from `.env.local` for the cluster; `--from` and `--to` name
-  databases on it. If the legacy database is on a different cluster, put its connection
+- It reads `MONGODB_URI` for the cluster, from `.env.local` on a laptop or
+  `.env.production.local` on a server (`scripts/load-env.ts`, as in the school store).
+  `--from` and `--to` name databases on it, so the database named in `MONGODB_URI`
+  doesn't matter here. If the legacy database is on a different cluster, put its connection
   string in `LEGACY_MONGODB_URI`.
 - **It never writes to `--from`.** It only reads, so it is safe to run against the live
   legacy database while the legacy app is running. It refuses to run if `--from` and
@@ -395,12 +416,13 @@ in case, to check that the migration refuses to write.
 
 ### Cutover order
 
-See [phases.md](phases.md#phase-6--ec2-cutover-and-cleanup) for the details:
-1. Stop the legacy app, outside school hours.
+See [deployment.md](deployment.md#cutover-phase-6) for the commands:
+1. After school, stop the legacy app (`peer-tutor-legacy` on `se-prod`).
 2. Back up the legacy database.
-3. The teacher runs the migration from `test` into `peer-tutor`, with `--force` if a
-   rehearsal left data there.
-4. Start the new app on the same port.
+3. Install the new app's build on `se-prod`, and from its folder, the teacher runs the
+   migration from `test` into `peer-tutor`.
+4. Point the new app's settings at `peer-tutor`, restart it, and announce
+   `peertutor.nnhsse.org`.
 
 The legacy database is never modified, so rolling back means starting the legacy app
 again. Anything entered in the new app after cutover would then be lost.

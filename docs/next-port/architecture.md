@@ -61,7 +61,7 @@ app/
     admin/attendance/page.tsx   fix a saved attendance record (?date=&lunch=), start a new semester
   api/
     auth/[...nextauth]/route.ts
-  seed/route.ts                 development only: loads placeholder data
+  seed/route.ts                 development only: loads placeholder data (calls seedDatabase())
   lib/
     mongodb.ts                  MongoClient singleton (copied from the journal)
     db.ts                       document types, typed collection getters, toObjectId(), ensureIndexes()
@@ -79,6 +79,8 @@ app/
     utils.ts                    formatDateToLocal (from the journal), fullName, lastFirst
     email.ts                    transporter, EMAIL_MODE, send functions
     placeholder-data.ts         data for /seed
+    seed.ts                     seedDatabase(): refuses any database that isn't a development or test
+                                site one (used by /seed and scripts/seed.ts)
     data/                       reads, one file per area: users.ts, tutors.ts, sessions.ts, requests.ts,
                                 attendance.ts, settings.ts, leaderboard.ts
     actions/                    writes ('use server'), one file per area: auth.ts, view-as.ts, requests.ts,
@@ -100,7 +102,9 @@ app/
 auth.config.ts  auth.ts  proxy.ts  next.config.ts  eslint.config.mjs  tsconfig.json  postcss.config.mjs
 public/img/                     peer-tutoring-logo.png, huskie-leaderboard.png (from legacy assets/img)
 scripts/                        migrate-from-legacy.ts, make-legacy-fixture.ts (for testing the migration;
-                                deleted after cutover)
+                                deleted after cutover), seed.ts (placeholder data on the test site),
+                                check-production.ts (checks a server's settings), load-env.ts
+.github/workflows/build.yml     builds every PR as a check, and publishes every merge for the servers
 legacy/                         the Express app, kept for reference until phase 6
 ```
 
@@ -204,6 +208,20 @@ attendance form and the admin attendance editor, call their action directly with
 argument instead of `FormData` (see [The attendance form](#the-attendance-form)); they
 still validate with zod.
 
+### Builds happen on GitHub
+
+GitHub builds the app for the servers (see [deployment.md](deployment.md#builds-on-github)),
+with a placeholder `MONGODB_URI` and no database. So **nothing may read the database
+while the app is being built**:
+- Every page under `(app)` is rendered per request already, because its layout reads the
+  session. A page outside `(app)` that reads data must call `await connection()` (from
+  `next/server`) before it does.
+- Never connect at the top level of a module. `mongodb.ts` (from the journal) only
+  creates the client; data functions connect when they run.
+
+`npm run build` on a laptop can't catch a mistake here, because the laptop has a real
+database. The Build check on your PR runs without one, so it does.
+
 ### Dates
 
 There is **one rule for calendar dates** (session date, preferred date, attendance date,
@@ -216,7 +234,8 @@ Standard Time instead; the migration converts it.
 - `formatDateOnly(date, options)` formats it in UTC, so it never shifts back a day.
 - "Today" and "this weekday" are always worked out in the school's time zone,
   `America/Chicago` (`todayInSchoolZone()`, `weekdayInSchoolZone()`), never from the
-  server's clock settings.
+  server's clock settings. The servers do set `TZ=America/Chicago`, but only so log
+  timestamps read naturally.
 
 All of this lives in `app/lib/dates.ts`, a TypeScript port of `server/utils/dates.js`.
 
@@ -435,4 +454,6 @@ when they request tutoring, and show it to tutors on the request board.
 5. **Authorize:** if you added a new page or action, call `requireRole()` at the top with
    the roles that may use it.
 6. **Check:** `npm run lint`, `npm run build`, then click through the feature as each
-   role that can reach it (View As makes that quick).
+   role that can reach it (View As makes that quick). On GitHub, the PR's Build check
+   must be green. After the merge, try the feature again on the test site,
+   `https://peertutornextdev.nnhsse.org`, about five minutes after its build finishes.
