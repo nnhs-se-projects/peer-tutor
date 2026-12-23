@@ -441,7 +441,7 @@ rehearsal data, as in phase 3):
       tutor.
 - [x] Delete a tutor: they leave the tutor table and the leaderboard, while their sessions
       still show their name on the session table.
-- [ ] Session table and requests page: the same rows as legacy, the status tabs filter,
+- [x] Session table and requests page: the same rows as legacy, the status tabs filter,
       and both exports work. (Checked except the comparison with legacy: every session
       is listed, each tab shows the right count, and the exports download.)
 - [x] User roles: an admin makes a student a lead, and the change applies on that
