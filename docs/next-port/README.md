@@ -175,14 +175,9 @@ Candidate first features (from the teacher and from what the port leaves out):
     take away. A separate free cluster for development avoids both problems.
   - The new app reads `MONGODB_URI`, not `MONGO_URI`, and it must name a database
     (`.../peer-tutor-dev-<name>?...`). With no name, the driver uses `test`.
-- **`peertutordev.nnhsse.org` after cutover.** People have it bookmarked. The
-  recommendation: have it redirect to `peertutor.nnhsse.org` for the rest of the school
-  year. `server-admin` has no nginx template for a redirect yet. Otherwise it shows an
-  error page once the legacy app stops.
-- **`server-admin` changes.** Add `apps/dev/peer-tutor.conf` before setting up the test
-  site, and `apps/prod/peer-tutor.conf` before cutover (both in
-  [deployment.md](deployment.md#config-files-in-server-admin)). The comment in
-  `apps/prod/peer-tutor-legacy.conf` says the new app is a separate app on the
-  development server, which stops being true at cutover.
+- **A redirect for `peertutordev.nnhsse.org`.** Decided (2026-12-23): after cutover, the
+  old address redirects to `peertutor.nnhsse.org` for the rest of the school year.
+  `server-admin` has no way to make a redirect yet (`add-site` only knows apps and file
+  sites), so one has to be added there before cutover.
 - **Trello stories.** Once the port lands, rewrite the open stories in terms of the new
   architecture (pages, actions, data functions).

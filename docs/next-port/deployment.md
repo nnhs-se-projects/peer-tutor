@@ -60,13 +60,14 @@ until cutover.
 
 ### Config files in `server-admin`
 
-The teacher adds these two files to `server-admin`, the first before setting up the test
-site and the second before cutover. They hold no secrets.
+These two files are in `server-admin` (added 2026-12-23). They hold no secrets. Until
+cutover, `deploy --status` on `se-prod` lists `peer-tutor` as NOT ANSWERING.
 
 `apps/dev/peer-tutor.conf`:
 
 ```sh
 # Peer tutor (Next.js): the test site, with placeholder data. Every merge is installed.
+# Setup steps: docs/next-port/deployment.md in the peer-tutor repo.
 KIND=next
 REPO=nnhs-se-projects/peer-tutor
 PORT=8089
@@ -80,8 +81,10 @@ AUTO=yes
 `apps/prod/peer-tutor.conf`:
 
 ```sh
-# Peer tutor (Next.js), live from cutover. Install a build already tried on the test site:
+# Peer tutor (Next.js). It replaces peer-tutor-legacy at cutover; until then deploy --status
+# shows it NOT ANSWERING. Install a build already tried on the development server:
 #   deploy peer-tutor build-N
+# Cutover steps: docs/next-port/deployment.md in the peer-tutor repo.
 KIND=next
 REPO=nnhs-se-projects/peer-tutor
 PORT=8089
@@ -136,8 +139,8 @@ and the school store's move has installed the `deploy --auto` line in `crontab`.
    that includes phase 2.
 2. **DNS.** In DreamHost, add an **A** record for `peertutornextdev` with `se-dev`'s
    Elastic IP.
-3. **Config.** Add `apps/dev/peer-tutor.conf` (above) to `server-admin`, and on `se-dev`
-   run `git -C ~/server-admin pull`.
+3. **Config.** On `se-dev`, run `git -C ~/server-admin pull` to get
+   `apps/dev/peer-tutor.conf`.
 4. **Database access.** In Atlas, open the peer tutor project. Under **Network Access**,
    add `se-dev`'s Elastic IP.
 5. **Google sign-in.** Check that the new OAuth client lists
@@ -198,8 +201,8 @@ when no lunch period's attendance is in progress.
 
 1. **DNS.** In DreamHost, add an **A** record for `peertutor` with `se-prod`'s Elastic
    IP. The name is new, so this changes nothing for current users.
-2. **Config.** Add `apps/prod/peer-tutor.conf` (above) to `server-admin`, and on
-   `se-prod` run `git -C ~/server-admin pull`.
+2. **Config.** On `se-prod`, run `git -C ~/server-admin pull` to get
+   `apps/prod/peer-tutor.conf`.
 3. **Google sign-in.** Check that the OAuth client lists
    `https://peertutor.nnhsse.org/api/auth/callback/google`.
 4. **Rehearse on `se-prod`** with a fresh real-data copy:
@@ -213,7 +216,10 @@ when no lunch period's attendance is in progress.
       Nothing entered there is kept: cutover migrates into a different database.
 5. **Choose the `--semester-start` date** (see
    [README.md](README.md#answers-from-the-teacher-2026-12-22)).
-6. Write the announcement: the new address, and when the old one stops.
+6. **A redirect for the old address.** Check that `server-admin` can turn
+   `peertutordev.nnhsse.org` into a redirect to `https://peertutor.nnhsse.org` (see
+   [README.md](README.md#open-questions-for-the-teacher)).
+7. Write the announcement: the new address, and that the old one forwards to it.
 
 ### Cutover day
 
@@ -256,7 +262,9 @@ when no lunch period's attendance is in progress.
    - [ ] the tutor table's days missed match it for the same five tutors
    - [ ] save attendance for one lunch period
    - [ ] claim a test request, and the email reaches the test account
-8. **Send the announcement.**
+8. **Redirect the old address.** On `se-prod`, switch `peertutordev.nnhsse.org` to the
+   redirect, and check that it lands on `https://peertutor.nnhsse.org`.
+9. **Send the announcement.**
 
 ### Rollback
 
@@ -268,8 +276,8 @@ pm2 start peer-tutor-legacy
 pm2 save
 ```
 
-Tell users to go back to `peertutordev.nnhsse.org`. The `test` database was never
-changed. Anything entered in the new app since cutover is lost, so re-enter real records
+Then switch `peertutordev.nnhsse.org` from the redirect back to the legacy app. The
+`test` database was never changed. Anything entered in the new app since cutover is lost, so re-enter real records
 by hand.
 
 After the merge, don't run `deploy peer-tutor-legacy`: the root of `main` is now the
@@ -295,6 +303,7 @@ pm2 save
 rm -rf /srv/apps/peer-tutor-legacy
 ```
 
-In `server-admin`, remove `apps/prod/peer-tutor-legacy.conf` and settle what happens to
-`peertutordev.nnhsse.org` (see [README.md](README.md#open-questions-for-the-teacher)).
-The repo cleanup is in [phases.md](phases.md#phase-6--cutover-and-cleanup).
+In `server-admin`, remove `apps/prod/peer-tutor-legacy.conf` and its row in the README's
+app table, and change the `peer-tutor` row's server to plain "production". Keep the `peertutordev.nnhsse.org`
+redirect until the end of the school year, then delete its nginx site and its DreamHost
+record. The repo cleanup is in [phases.md](phases.md#phase-6--cutover-and-cleanup).
