@@ -303,9 +303,9 @@ dev` with `MONGODB_URI` naming `peer-tutor-rehearsal` on the production cluster)
 compare it side by side with the legacy app. Days missed differ only for the tutors the
 migration report lists.
 
-- [ ] The leaderboard shows the same 15 tutors, in the same order, with the same session
+- [x] The leaderboard shows the same 15 tutors, in the same order, with the same session
       counts as the legacy home page, and looks the same.
-- [ ] Find a tutor lists the same tutors as legacy for three classes, and never an
+- [x] Find a tutor lists the same tutors as legacy for three classes, and never an
       inactive tutor. (Inactive tutors are left out in the placeholder data; the comparison
       needs the rehearsal data.)
 - [x] As a student, submit a request for tomorrow. A request dated yesterday is refused
