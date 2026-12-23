@@ -474,3 +474,36 @@ export function isWeekday(value: unknown): value is Weekday {
 // The periods a session can be logged for. 'WIN' and 'RAT' are the advisory periods.
 export const SESSION_PERIODS = ['4th', '5th', '6th', 'WIN', 'RAT'] as const;
 export type SessionPeriod = (typeof SESSION_PERIODS)[number];
+
+// The focus of a session, as the legacy session form offered them. The value is what's
+// stored; the label is what the form shows.
+export const SESSION_FOCUSES = [
+  { value: 'Conversation', label: 'Conversation' },
+  { value: 'FERP', label: 'FERP (Final Review Packet)' },
+  { value: 'TestCorrections', label: 'Test corrections or retake requirement' },
+  { value: 'WritingEnhancements', label: 'Writing enhancement or paper edit' },
+  { value: 'Homework', label: 'Homework' },
+  { value: 'TestOrQuizReview', label: 'Test or quiz review' },
+  { value: 'ConceptReview', label: 'Concept or concept review (no immediate test)' },
+  { value: 'Presentation', label: 'Speaking / Presentation' },
+  { value: 'Organization', label: 'Organization' },
+  { value: 'StudySkills', label: 'General study skills or test taking skills' },
+  { value: 'Comprehension', label: 'Comprehension' },
+] as const;
+
+export const SESSION_FOCUS_VALUES = SESSION_FOCUSES.map((focus) => focus.value);
+
+// The label for a stored focus. Older sessions may hold other text; it's shown as it is.
+export function focusLabel(value: string): string {
+  return SESSION_FOCUSES.find((focus) => focus.value === value)?.label ?? value;
+}
+
+// Whether a class belongs to a department, e.g. classInDepartment('Science', 'Biology').
+export function classInDepartment(department: string, className: string): boolean {
+  return isDepartment(department) && (COURSES[department].classes as readonly string[]).includes(className);
+}
+
+// The lunch period's session period, e.g. 4 -> '4th'.
+export function sessionPeriodForLunch(lunchPeriod: number): string {
+  return `${lunchPeriod}th`;
+}

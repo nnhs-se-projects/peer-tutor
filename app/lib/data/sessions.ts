@@ -1,7 +1,8 @@
 // Reads for tutoring sessions.
 import { Db, Document } from 'mongodb';
-import { getDb } from '@/app/lib/db';
-import { CountsByTutor } from '@/app/lib/definitions';
+import { getDb, getTutoringSessionsCollection, toObjectId } from '@/app/lib/db';
+import { CountsByTutor, Tutor, TutoringSession } from '@/app/lib/definitions';
+import { toDateOnlyString } from '@/app/lib/dates';
 
 // Aggregation stages, run on `tutors`, that add `totalSessions`: the sessions logged on
 // the site (tutoringSessions with this tutor's _id) plus pastSessionCount, the sessions
@@ -45,5 +46,38 @@ export async function fetchSessionCounts(): Promise<CountsByTutor> {
   } catch (error) {
     console.error('Database Error:', error);
     throw new Error('Failed to fetch the session counts.');
+  }
+}
+
+// One tutor's total sessions: the sessions logged on the site plus pastSessionCount.
+export async function fetchTotalSessionsForTutor(tutor: Tutor): Promise<number> {
+  try {
+    const collection = await getTutoringSessionsCollection();
+    const logged = await collection.countDocuments({ tutorId: toObjectId(tutor._id) });
+    return logged + tutor.pastSessionCount;
+  } catch (error) {
+    console.error('Database Error:', error);
+    throw new Error("Failed to count the tutor's sessions.");
+  }
+}
+
+// A tutor's sessions on the site, oldest first, as the legacy attendance page listed them.
+export async function fetchSessionsForTutor(tutorId: string): Promise<TutoringSession[]> {
+  try {
+    const id = toObjectId(tutorId);
+    if (!id) return [];
+    const collection = await getTutoringSessionsCollection();
+    const docs = await collection.find({ tutorId: id }).sort({ date: 1, createdAt: 1 }).toArray();
+    return docs.map((doc) => ({
+      _id: doc._id.toString(),
+      date: toDateOnlyString(doc.date),
+      department: doc.department,
+      className: doc.className,
+      tuteeName: doc.tuteeName,
+      period: doc.period,
+    }));
+  } catch (error) {
+    console.error('Database Error:', error);
+    throw new Error("Failed to fetch the tutor's sessions.");
   }
 }

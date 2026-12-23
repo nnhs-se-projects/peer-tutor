@@ -1,6 +1,6 @@
 // Reads for the tutor roster.
 import { getTutorsCollection, TutorDocument } from '@/app/lib/db';
-import { Tutor } from '@/app/lib/definitions';
+import { Tutor, TutorSummary } from '@/app/lib/definitions';
 
 // Convert a stored document into the serializable `Tutor` shape the UI expects.
 export function toTutor(doc: TutorDocument): Tutor {
@@ -44,5 +44,48 @@ export async function fetchActiveTutors(): Promise<Tutor[]> {
   } catch (error) {
     console.error('Database Error:', error);
     throw new Error('Failed to fetch the active tutors.');
+  }
+}
+
+// The tutor with this student ID, or null.
+export async function fetchTutorByStudentId(studentId: number): Promise<Tutor | null> {
+  try {
+    if (!Number.isInteger(studentId) || studentId <= 0) return null;
+    const collection = await getTutorsCollection();
+    const doc = await collection.findOne({ studentId });
+    return doc ? toTutor(doc) : null;
+  } catch (error) {
+    console.error('Database Error:', error);
+    throw new Error('Failed to fetch the tutor.');
+  }
+}
+
+// "Find a tutor": the active tutors who list this class, by last name then first name.
+// Only what students need to see.
+export async function fetchActiveTutorsForClass(className: string): Promise<TutorSummary[]> {
+  try {
+    const collection = await getTutorsCollection();
+    const docs = await collection
+      .find({ classes: className, isActive: true })
+      .project<Pick<Tutor, 'firstName' | 'lastName' | 'grade' | 'lunchPeriod' | 'daysAvailable'> & { _id: unknown }>({
+        firstName: 1,
+        lastName: 1,
+        grade: 1,
+        lunchPeriod: 1,
+        daysAvailable: 1,
+      })
+      .sort({ lastName: 1, firstName: 1 })
+      .toArray();
+    return docs.map((doc) => ({
+      _id: String(doc._id),
+      firstName: doc.firstName,
+      lastName: doc.lastName,
+      grade: doc.grade,
+      lunchPeriod: doc.lunchPeriod,
+      daysAvailable: doc.daysAvailable,
+    }));
+  } catch (error) {
+    console.error('Database Error:', error);
+    throw new Error('Failed to fetch the tutors for that class.');
   }
 }

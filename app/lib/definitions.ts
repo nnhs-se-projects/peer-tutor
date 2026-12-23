@@ -40,3 +40,60 @@ export type LeaderboardEntry = {
   lastName: string;
   totalSessions: number;
 };
+
+// What "Find a tutor" shows about each tutor.
+export type TutorSummary = {
+  _id: string;
+  firstName: string;
+  lastName: string;
+  grade: Grade;
+  lunchPeriod: LunchPeriod;
+  daysAvailable: Weekday[];
+};
+
+export type TutoringRequest = {
+  _id: string;
+  studentFirstName: string;
+  studentLastName: string;
+  subject: string;
+  className: string;
+  topic: string;
+  preferredDate: string; // "YYYY-MM-DD"
+  preferredPeriod: LunchPeriod;
+  notes: string;
+  status: RequestStatus;
+  tutorName: string | null;
+  createdAt: string; // ISO
+};
+
+// A session in a tutor's history.
+export type TutoringSession = {
+  _id: string;
+  date: string; // "YYYY-MM-DD"
+  department: string;
+  className: string;
+  tuteeName: string;
+  period: string;
+};
+
+// What a form's action returns to useActionState (the journal's State): an error for each
+// field, a message for the whole form, and whether it worked.
+export type FormState = {
+  errors?: Record<string, string[] | undefined>;
+  message?: string | null;
+  ok?: boolean;
+  // What was submitted, so a form that comes back with errors can show it again (React
+  // resets a form after its action runs).
+  values?: Record<string, string | string[]>;
+};
+
+// The submitted fields of a form, for FormState.values. Fields that can repeat (checkboxes)
+// come back as lists.
+export function formValues(formData: FormData, lists: string[] = []): Record<string, string | string[]> {
+  const values: Record<string, string | string[]> = {};
+  for (const key of new Set(formData.keys())) {
+    if (key.startsWith('$ACTION')) continue;
+    values[key] = lists.includes(key) ? formData.getAll(key).map(String) : String(formData.get(key) ?? '');
+  }
+  return values;
+}
