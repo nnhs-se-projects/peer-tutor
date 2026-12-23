@@ -132,11 +132,11 @@ Tasks:
    1. Build `peer-tutor-legacy-fixture`. The script prints what the legacy app would
       show for it: each tutor's total sessions and days missed, and a few dates as the
       legacy pages format them.
-   2. Migrate the fixture into `peer-tutor-next-dev` and
-      check that every quirk in the fixture came out as the conversion rules say and that
-      the printed numbers match.
+   2. Migrate the fixture into `peer-tutor-next-dev-migrated` and check that every quirk
+      in the fixture came out as the conversion rules say and that the printed numbers
+      match.
 7. Rehearse on the live data (the teacher):
-   1. `npx tsx scripts/migrate-from-legacy.ts --from test --to peer-tutor-rehearsal --semester-start <date> --dry-run`.
+   1. `npx tsx scripts/migrate-from-legacy.ts --from test --to peer-tutor-rehearsal --semester-start <date> --developer <your district email> --dry-run`.
       The script only reads `--from`, so the live database is safe.
    2. Share the report in the phase 1 PR (it has `_id`s and counts, no names). Decide
       each anomaly with Claude: fix the rule, fix the legacy data, or accept it.
@@ -144,12 +144,12 @@ Tasks:
       pointed at that database.
 
 Done when:
-- [ ] `/seed` on an empty database returns counts. Running it again gives the same result.
-- [ ] With `MONGODB_URI` naming `test`, `peer-tutor` or no database at all, `/seed` and
+- [x] `/seed` on an empty database returns counts. Running it again gives the same result.
+- [x] With `MONGODB_URI` naming `test`, `peer-tutor` or no database at all, `/seed` and
       `scripts/seed.ts` refuse and change nothing.
-- [ ] `npx tsx scripts/seed.ts --developer <email>` gives the same counts as `/seed`, and
-      that email signs in as a developer (once phase 2 is done).
-- [ ] On the fixture (Claude): every quirk the fixture contains is converted by its rule
+- [x] `npx tsx scripts/seed.ts --developer <email>` gives the same counts as `/seed`, and
+      gives that email the developer role. (Signing in with it is checked in phase 2.)
+- [x] On the fixture (Claude): every quirk the fixture contains is converted by its rule
       and appears in the report, and the verification reports 0 mismatches.
 - [ ] The teacher's `--dry-run` report on the live data has been reviewed, and every
       anomaly has a decision.
@@ -159,9 +159,10 @@ Done when:
   - [ ] the leaderboard's top 15 (from `fetchLeaderboard`) matches the legacy home page
   - [ ] three spot-checked sessions, requests and attendance records show the same dates
         as in the legacy app
-- [ ] Running the migration again without `--force` refuses to overwrite. With `--force`
-      it gives the same counts.
-- [ ] The legacy database's document counts are unchanged.
+- [x] Running the migration again without `--force` refuses to overwrite. With `--force`
+      it gives the same counts. (Checked on the fixture.)
+- [x] The legacy database's document counts are unchanged. (Checked on the fixture; the
+      script never writes to `--from`.)
 
 ## Phase 2 — Auth, roles, View As, navbar
 

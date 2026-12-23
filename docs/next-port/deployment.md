@@ -241,8 +241,8 @@ when no lunch period's attendance is in progress.
 5. **Migrate**, in `/srv/apps/peer-tutor/current`:
 
    ```sh
-   npx tsx scripts/migrate-from-legacy.ts --from test --to peer-tutor --semester-start <date> --dry-run
-   npx tsx scripts/migrate-from-legacy.ts --from test --to peer-tutor --semester-start <date>
+   npx tsx scripts/migrate-from-legacy.ts --from test --to peer-tutor --semester-start <date> --developer <your district email> --dry-run
+   npx tsx scripts/migrate-from-legacy.ts --from test --to peer-tutor --semester-start <date> --developer <your district email>
    ```
 
    The script reads the cluster from `.env.production.local`, so the settings still
