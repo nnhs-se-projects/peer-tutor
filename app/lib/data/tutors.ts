@@ -1,6 +1,8 @@
 // Reads for the tutor roster.
-import { getTutorsCollection, TutorDocument } from '@/app/lib/db';
-import { Tutor, TutorContact, TutorSummary } from '@/app/lib/definitions';
+import { getTutorsCollection, toObjectId, TutorDocument } from '@/app/lib/db';
+import { Tutor, TutorContact, TutorSummary, TutorTableRow } from '@/app/lib/definitions';
+import { fetchSessionCounts } from '@/app/lib/data/sessions';
+import { fetchDaysMissed } from '@/app/lib/data/attendance';
 
 // Convert a stored document into the serializable `Tutor` shape the UI expects.
 export function toTutor(doc: TutorDocument): Tutor {
@@ -105,5 +107,37 @@ export async function fetchTutorDirectory(): Promise<TutorContact[]> {
   } catch (error) {
     console.error('Database Error:', error);
     throw new Error('Failed to fetch the tutor list.');
+  }
+}
+
+// One tutor by _id (from the URL), or null.
+export async function fetchTutorById(id: string): Promise<Tutor | null> {
+  try {
+    const _id = toObjectId(id);
+    if (!_id) return null;
+    const doc = await (await getTutorsCollection()).findOne({ _id });
+    return doc ? toTutor(doc) : null;
+  } catch (error) {
+    console.error('Database Error:', error);
+    throw new Error('Failed to fetch the tutor.');
+  }
+}
+
+// Every tutor, active or not, with total sessions and days missed: the tutor table.
+export async function fetchTutorTable(): Promise<TutorTableRow[]> {
+  try {
+    const collection = await getTutorsCollection();
+    const [docs, sessionCounts, daysMissed] = await Promise.all([
+      collection.find({}).sort({ lastName: 1, firstName: 1 }).toArray(),
+      fetchSessionCounts(),
+      fetchDaysMissed(),
+    ]);
+    return docs.map((doc) => {
+      const id = doc._id.toString();
+      return { ...toTutor(doc), totalSessions: sessionCounts[id] ?? doc.pastSessionCount, daysMissed: daysMissed[id] ?? 0 };
+    });
+  } catch (error) {
+    console.error('Database Error:', error);
+    throw new Error('Failed to fetch the tutor table.');
   }
 }

@@ -393,9 +393,8 @@ Done when (Claude ran these in headless Chrome against placeholder data in its o
 
 Tasks:
 
-1. Build `app/ui/data-table/data-table.tsx` and `export.ts` to the description in
-   [architecture.md](architecture.md#the-shared-datatable). Switch the attendance form's
-   table to it if phase 4 built its own.
+1. Use `app/ui/data-table/data-table.tsx` and `export.ts` (built in phase 4 for the
+   attendance table) for every table here.
 2. Build the tutor table (`/tutors`): Tutor Name, Grade, Tutor ID, Email, Classes, Days,
    Lunch, Total Sessions, Absences, with the same sortable and searchable columns as
    `tutorTable.ejs`. Admins also see "➕ Add Tutor" and, per row, Edit and Delete (with a
@@ -405,10 +404,13 @@ Tasks:
    `updateTutor` and `deleteTutor`, with the role changes in
    [data-model.md](data-model.md#users). Creating a tutor whose student ID or email is
    taken is refused with a link to that tutor's edit page; legacy quietly updated the
-   existing tutor instead.
+   existing tutor instead. The email must be a district address when it's set or changed
+   (an unchanged one is kept, so the placeholder tutors can still be edited).
 4. Build the session table (`/sessions`): Timestamp (the session date), Tutee Name, Tutor
    Name, Session Period, Specific Teacher, Department, Specific Class, Focus of Session,
-   Assignment, Makeup, newest first.
+   Assignment, Makeup, newest first. Focus of Session shows the label the session form
+   offers ("Writing enhancement or paper edit"), where legacy showed the stored code
+   (`WritingEnhancements`); the stored value is unchanged.
 5. Build the admin requests page (`/admin/requests`): status tabs (All, Pending, Accepted,
    Declined, Completed) as links that set `?status=`, and a `DataTable` with Tutor Name,
    Tutee Name, Subject, Class, Day (Preferred Date), Status, Notes.
@@ -420,27 +422,33 @@ Tasks:
    admin home (the 10 most recent sessions).
 8. Add `error.tsx` to `tutors/`, `sessions/`, `admin/requests/` and `admin/users/`.
 
-Done when:
+Done when (Claude ran these in headless Chrome against placeholder data in its own
+`peer-tutor-next-dev-claude` database; the comparisons with legacy need the teacher and the
+rehearsal data, as in phase 3):
 
 - [ ] Tutor table: the same rows and numbers as legacy. Sorting by Total Sessions and
       Absences sorts numerically. Searching the Classes column filters the rows. Both
       exports open in Excel and Google Sheets, contain only the visible rows, and leave
-      out the Actions column.
-- [ ] As a teacher, the table has no Add, Edit or Delete. As an admin, add a tutor with a
+      out the Actions column. (Checked except the comparison with legacy and opening the
+      files in Excel and Sheets: the totals match the sessions in the database, sorting
+      is numeric, the Classes search filters, and both exports hold only the visible rows,
+      without Actions.)
+- [x] As a teacher, the table has no Add, Edit or Delete. As an admin, add a tutor with a
       district email: they appear in the table, and on their first sign-in they're a
       tutor. Adding someone with a taken student ID is refused.
-- [ ] Edit a tutor: uncheck Active. They disappear from the attendance page and Find a
+- [x] Edit a tutor: uncheck Active. They disappear from the attendance page and Find a
       tutor, and on their next page load they're a student. Check it again: they're a
       tutor.
-- [ ] Delete a tutor: they leave the tutor table and the leaderboard, while their sessions
+- [x] Delete a tutor: they leave the tutor table and the leaderboard, while their sessions
       still show their name on the session table.
-- [ ] Session table and requests page: the same rows as legacy, the status tabs filter,
-      and both exports work.
-- [ ] User roles: an admin makes a student a lead, and the change applies on that
+- [x] Session table and requests page: the same rows as legacy, the status tabs filter,
+      and both exports work. (Checked except the comparison with legacy: every session
+      is listed, each tab shows the right count, and the exports download.)
+- [x] User roles: an admin makes a student a lead, and the change applies on that
       person's next page load. An admin can't see the developer option or change a
       developer. A developer can do both. Nobody can change their own role. Add a teacher
       by email, then sign in as them: they have that role.
-- [ ] As a teacher, every admin page and admin action is refused.
+- [x] As a teacher, every admin page and admin action is refused.
 
 ## Phase 6 — Cutover and cleanup
 

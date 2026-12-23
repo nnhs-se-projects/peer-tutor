@@ -1,6 +1,7 @@
 'use client';
 
 import { useActionState } from 'react';
+import Link from 'next/link';
 import { saveMyExpertise } from '@/app/lib/actions/tutors';
 import { FormState, Tutor } from '@/app/lib/definitions';
 import { GRADES, LUNCH_PERIODS, WEEKDAYS } from '@/app/lib/courses';
@@ -10,10 +11,25 @@ import ClassPicker from '@/app/ui/tutors/class-picker';
 
 const initialState: FormState = { message: null, errors: {} };
 
-// The signed-in tutor's own record: name, grade, new or returning, lunch, days and
-// classes. The ID can only be entered on the first save; the email is the account's.
-export default function ExpertiseForm({ tutor, email }: { tutor: Tutor | null; email: string }) {
-  const [state, formAction, isPending] = useActionState(saveMyExpertise, initialState);
+// A tutor record: name, grade, new or returning, lunch, days and classes.
+// - A tutor's own form (the default): the ID can only be entered on the first save, and the
+//   email is the account's.
+// - An admin's form (`admin`, with createTutor or updateTutor as `action`) also sets the
+//   email, the ID, Active and the sessions from before the site.
+export default function ExpertiseForm({
+  tutor,
+  email = '',
+  admin = false,
+  action = saveMyExpertise,
+  submitLabel = 'Submit',
+}: {
+  tutor: Tutor | null;
+  email?: string;
+  admin?: boolean;
+  action?: (prevState: FormState, formData: FormData) => Promise<FormState>;
+  submitLabel?: string;
+}) {
+  const [state, formAction, isPending] = useActionState(action, initialState);
   const errors = state.errors ?? {};
 
   // After a failed save, show what was submitted; otherwise the saved record.
@@ -34,15 +50,43 @@ export default function ExpertiseForm({ tutor, email }: { tutor: Tutor | null; e
           <input id="lastName" name="lastName" defaultValue={text('lastName', tutor?.lastName)} className={inputClass} aria-describedby="lastName-error" />
         </Field>
         <Field id="studentId" label="ID Number" errors={errors.studentId}>
-          {tutor ? (
+          {tutor && !admin ? (
             <input id="studentId" value={tutor.studentId} readOnly className={inputClass} />
           ) : (
-            <input id="studentId" name="studentId" inputMode="numeric" defaultValue={text('studentId', undefined)} className={inputClass} aria-describedby="studentId-error" />
+            <input id="studentId" name="studentId" inputMode="numeric" defaultValue={text('studentId', tutor?.studentId)} className={inputClass} aria-describedby="studentId-error" />
           )}
         </Field>
-        <Field id="email" label="Email" errors={undefined}>
-          <input id="email" value={email} readOnly className={inputClass} />
+        <Field id="email" label="Email" errors={errors.email}>
+          {admin ? (
+            <input id="email" name="email" type="email" defaultValue={text('email', tutor?.email)} className={inputClass} aria-describedby="email-error" />
+          ) : (
+            <input id="email" value={email} readOnly className={inputClass} />
+          )}
         </Field>
+        {admin && (
+          <>
+            <Field id="pastSessionCount" label="Sessions before the site" errors={errors.pastSessionCount}>
+              <input
+                id="pastSessionCount"
+                name="pastSessionCount"
+                type="number"
+                min={0}
+                defaultValue={text('pastSessionCount', tutor?.pastSessionCount ?? 0)}
+                className={inputClass}
+                aria-describedby="pastSessionCount-error"
+              />
+            </Field>
+            <label className="flex items-center gap-2 self-end pb-2 text-gray-800">
+              <input
+                type="checkbox"
+                name="isActive"
+                defaultChecked={submitted ? submitted.isActive === 'on' : (tutor?.isActive ?? true)}
+                className="h-4 w-4"
+              />
+              Active (on the attendance page, the request board and Find a tutor)
+            </label>
+          </>
+        )}
       </div>
 
       <Choices name="grade" label="Grade" errors={errors.grade} options={GRADES.map(String)} checked={[text('grade', tutor?.grade)]} />
@@ -70,11 +114,16 @@ export default function ExpertiseForm({ tutor, email }: { tutor: Tutor | null; e
       </div>
 
       <FormMessage ok={state.ok} message={state.message} />
+      {state.link && (
+        <Link href={state.link.href} className="inline-block text-blue-600 underline">
+          {state.link.label}
+        </Link>
+      )}
       <button
         disabled={isPending}
         className="w-full rounded-lg bg-tutor-orange px-4 py-3 font-bold text-white transition-colors hover:bg-orange-600 disabled:opacity-50"
       >
-        {isPending ? 'Saving…' : 'Submit'}
+        {isPending ? 'Saving…' : submitLabel}
       </button>
     </form>
   );

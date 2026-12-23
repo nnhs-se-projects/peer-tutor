@@ -1,6 +1,6 @@
 // Reads for tutoring requests.
 import { getTutoringRequestsCollection, toObjectId, TutoringRequestDocument } from '@/app/lib/db';
-import { TutoringRequest } from '@/app/lib/definitions';
+import { RequestRow, RequestStatus, TutoringRequest } from '@/app/lib/definitions';
 import { parseDateOnly, todayInSchoolZone, toDateOnlyString } from '@/app/lib/dates';
 
 export function toRequest(doc: TutoringRequestDocument): TutoringRequest {
@@ -55,5 +55,17 @@ export async function fetchOpenRequestsForTutor(tutor: { classes: string[] }): P
   } catch (error) {
     console.error('Database Error:', error);
     throw new Error('Failed to fetch the request board.');
+  }
+}
+
+// Every request (or those with one status), newest first: the admin requests page.
+export async function fetchAllRequests(status?: RequestStatus): Promise<RequestRow[]> {
+  try {
+    const collection = await getTutoringRequestsCollection();
+    const docs = await collection.find(status ? { status } : {}).sort({ createdAt: -1 }).toArray();
+    return docs.map((doc) => ({ ...toRequest(doc), studentEmail: doc.studentEmail }));
+  } catch (error) {
+    console.error('Database Error:', error);
+    throw new Error('Failed to fetch the tutoring requests.');
   }
 }
