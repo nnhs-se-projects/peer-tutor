@@ -17,7 +17,8 @@ the same way.
 ## Status
 
 Planning is done (2026-12-21), and hosting follows the `server-admin` plan for the new
-servers (2026-12-23). Phases 0–4 are merged; phase 5 is in review.
+servers (2026-12-23). Phases 0–5 are merged: every page is built. Phase 6 (cutover) waits for se-dev, a
+redirect option in `server-admin`, and the teacher's decision.
 
 | Phase | PR | Status |
 | --- | --- | --- |
@@ -26,7 +27,7 @@ servers (2026-12-23). Phases 0–4 are merged; phase 5 is in review.
 | 2. Auth, roles, View As, layout and navbar | [#40](https://github.com/nnhs-se-projects/peer-tutor/pull/40) | merged; the test site waits for se-dev |
 | 3. Students and tutors: leaderboard, find a tutor, requests, sessions, expertise, my attendance | [#41](https://github.com/nnhs-se-projects/peer-tutor/pull/41) | merged |
 | 4. Leads: take attendance, notifications, admin attendance | [#42](https://github.com/nnhs-se-projects/peer-tutor/pull/42) | merged |
-| 5. Teachers and admins: tables, tutors, user roles, admin home | [#43](https://github.com/nnhs-se-projects/peer-tutor/pull/43) | in review |
+| 5. Teachers and admins: tables, tutors, user roles, admin home | [#43](https://github.com/nnhs-se-projects/peer-tutor/pull/43) | merged |
 | 6. Cutover to `peertutor.nnhsse.org` and cleanup | | not started |
 
 The details for each phase are in [phases.md](phases.md).
@@ -98,6 +99,7 @@ legacy data. See [data-model.md](data-model.md#migration-script-scriptsmigrate-f
 
 ### Feature work by the new team (before cutover)
 
+- Start with the root [README](../../README.md): setup, roles, and the feature workflow.
 - Branch from `next-port` (`feature/short-name`) and open the PR into `next-port`.
 - Read [architecture.md](architecture.md), especially
   [How to add a feature](architecture.md#how-to-add-a-feature-for-students).
