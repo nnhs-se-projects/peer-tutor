@@ -22,7 +22,7 @@ counterpart **in a new database**.
 
 | New collection | Legacy collection | Change |
 | --- | --- | --- |
-| `users` | `tutors.role`, `teachers`, `DEVELOPER_EMAILS` | New: one document per person, holding their role |
+| `users` | `tutors.role`, `teachers`, the `--developer` emails | New: one document per person, holding their role |
 | `tutors` | `tutors` | Field names cleaned up. `role` moves to `users`. The `attendance` counter, `sessionHistory` and `tutorLeader` are removed. Emails and class names are normalized |
 | `tutoringSessions` | `sessions` | Renamed, so "session" only means a login session in the auth code. Legacy fields are folded into the current ones. Every session is linked to its tutor by `_id` |
 | `tutoringRequests` | `tutoringrequests` | `requestType` is removed (direct requests are gone). `class` becomes `className`. Lunch periods become numbers |
@@ -85,7 +85,6 @@ type TutorDocument = {
   classes: string[];            // names from ALL_CLASSES in courses.ts
   isActive: boolean;            // inactive tutors are left off attendance, the board and Find a tutor
   pastSessionCount: number;     // sessions before the site (see "Session counts")
-  daysMissedAdjustment: number; // set by the migration; cleared by "Start a new semester"
   createdAt: Date;
   updatedAt: Date;
 };
@@ -219,20 +218,23 @@ it.
 
 ```
 days missed = Σ STATUS_WEIGHTS[entry.status]   over the tutor's entries with date ≥ semesterStart
-            + tutor.daysMissedAdjustment
 ```
+
+The attendance records are the only source (decided 2026-12-23). There is no counter to
+correct: to change someone's days missed, an admin fixes the day's record on the Admin
+Attendance page.
 
 The weights are absent +1, tardy +0.5, makeup −1 and present 0, as in legacy
 `server/utils/attendance.js`. A future makeup counts as a makeup on the day it happens.
 The number can go below 0, as legacy's counter could. `fetchDaysMissed(tutorIds?)` runs
 one aggregation (`$match` on the date, `$unwind` entries, `$group` by `tutorId` with a
-`$switch` on the status) and adds the adjustments.
+`$switch` on the status).
 
 It's used by the tutor table (Absences), the attendance page (who needs a makeup), the
 notifications page (the threshold), and the tutor's own attendance page.
 
-"Start a new semester" (admins, `/admin/attendance`) asks for a date, saves it as
-`semesterStart` and sets every `daysMissedAdjustment` to 0, in one transaction.
+"Start a new semester" (admins, `/admin/attendance`) asks for a date and saves it as
+`semesterStart`. Nothing else changes: the older records stay, and simply stop counting.
 
 ### Session counts
 
@@ -294,7 +296,8 @@ site has someone who can hand out roles.
 Run it with:
 
 ```
-npx tsx scripts/migrate-from-legacy.ts --from test --to peer-tutor-rehearsal --semester-start 2027-01-05 [--dry-run] [--force]
+npx tsx scripts/migrate-from-legacy.ts --from test --to peer-tutor-rehearsal --semester-start 2027-01-05 \
+    --developer you@naperville203.org [--dry-run] [--force] [--verbose]
 ```
 
 Only the teacher runs it against the live `test` database. Claude tests it against the
@@ -308,8 +311,11 @@ Only the teacher runs it against the live `test` database. Claude tests it again
 - **It never writes to `--from`.** It only reads, so it is safe to run against the live
   legacy database while the legacy app is running. It refuses to run if `--from` and
   `--to` are the same database.
-- `--semester-start` is required. Days missed in the new app count from this date, and it
-  is used to work out each tutor's `daysMissedAdjustment`.
+- `--semester-start` is required. Days missed in the new app count from this date.
+- `--developer <email>` gives that person the developer role; repeat it for each one. It
+  replaces legacy's `DEVELOPER_EMAILS` list, so no address is written into the new code,
+  and the teacher decides at cutover who is still a developer. The report warns if no one
+  ends up a developer.
 - `--dry-run` does every conversion in memory and prints the report, but writes nothing.
 - Without `--force`, it refuses to write to a `--to` database whose new collections hold
   any documents. `--force` empties them first. **This is what makes it re-runnable:**
@@ -317,14 +323,26 @@ Only the teacher runs it against the live `test` database. Claude tests it again
   copy, a rehearsal, or the final cutover).
 - It writes in this order: `ensureIndexes()`, then `users`, `tutors`, `tutoringSessions`,
   `tutoringRequests`, `attendance`, `settings`.
-- **It verifies its own work.** After writing, it recomputes every tutor's total sessions
-  and days missed from the new database, compares them with the legacy values
-  (`sessionHistory.length + pastSessionCount`, and the `attendance` counter), and prints
-  the number of mismatches. It must be 0.
+- **It verifies its own work.** After writing, it runs the app's own counting code on the
+  new database. Every tutor's total sessions must equal legacy's
+  (`sessionHistory.length + pastSessionCount`), and every tutor's days missed must equal
+  what the migrated records give. It prints the number of mismatches, which must be 0.
+- **It lists the days missed that change at cutover.** Legacy's `attendance` counter
+  drifted from the records for some tutors (see route-map.md, problem 2). The new app
+  counts only the records, so for each tutor whose counter differs, the report shows
+  "counter → records". The teacher checks those against their own sheet, and fixes any
+  wrong day on the Admin Attendance page after cutover.
 - **Blocking anomalies** stop it before it writes anything (the dry run lists them all):
-  two legacy tutors with the same email or the same student ID once normalized. They
-  have to be fixed in the legacy app (or in the legacy database, by the teacher) first.
-- Everything else unusual is reported and handled by the rules below.
+  two legacy tutors with the same email or the same student ID once normalized, or a
+  tutor with no email or no numeric student ID. The unique indexes can't store them, so
+  they have to be fixed in the legacy app (or in the legacy database, by the teacher)
+  first.
+- Everything else unusual is reported and handled by the rules below. A session without a
+  valid date and a request without a valid preferred date are skipped and listed.
+- **It suggests a semester start.** Legacy reset the counters with `purge-attendance.js`
+  (or recomputed them from a date with `backfill-attendance.js --since`), so at the date
+  of the last reset, counters and records agree for almost every tutor. The report lists
+  the attendance days that would change the fewest tutors' numbers.
 - **The report holds no student data.** It identifies records by `_id` and gives counts,
   so the teacher can paste it into a PR. `--verbose` adds names and emails, for the
   teacher's own use.
@@ -338,25 +356,26 @@ Conversions:
 | `tutors.tutorFirstName`, `tutorLastName`, `tutorID` | `firstName`, `lastName` (trimmed), `studentId` |
 | `tutors.grade`, `lunchPeriod` | Numbers. Values outside 9–12 or 4–6 are reported |
 | `tutors.daysAvailable` | Kept if in `WEEKDAYS`; anything else is dropped and reported |
-| `tutors.classes` and every `class` field | Matched to `ALL_CLASSES` ignoring case and extra spaces, and stored with the catalog's spelling. Names with no match are kept as they are and reported (they still display, but won't match a request) |
+| `tutors.classes` and every `class` field | Matched to `ALL_CLASSES` ignoring case and spaces, and stored with the catalog's spelling. Names with no match are kept as they are and reported (they still display, but won't match a request) |
 | `tutors.isActive` missing | `true` |
-| `tutors.role`, `teachers`, the developer list | `users`; see the next table |
+| `tutors.role`, `teachers`, the `--developer` emails | `users`; see the next table |
 | `tutors.sessionHistory` | Each listed session that exists gets `tutorId` set to this tutor (a session claimed by two tutors is reported, and the first wins) |
 | `tutors.pastSessionCount` | legacy total (`sessionHistory.length + pastSessionCount`) − sessions now linked to the tutor. This keeps every total the same, including ids of deleted sessions. A negative result is set to 0 and reported |
-| `tutors.attendance` (days missed) | `daysMissedAdjustment` = the legacy counter − days missed computed from the migrated records since `--semester-start`. Tutors with a non-zero adjustment are listed |
+| `tutors.attendance` (days missed) | Dropped: days missed are counted from the records. Tutors whose counter differs from the records since `--semester-start` are listed with both numbers |
 | `tutors.tutorLeader` | Dropped |
 | `sessions.tuteeName`, `tutorName` missing | "Last, First" from `tuteeLastName` + `tuteeFirstName` (or the tutor fields), as `formatSession()` does |
 | `sessions.department` missing | Legacy `subject` |
 | `sessions.sessionPeriod`, `focusOfSession` | `period`, `focus` |
 | `sessions.sessionDate` | The same UTC calendar day at 12:00 UTC (it is already formatted in UTC, so the displayed date doesn't change). Values not at 12:00 UTC are counted in the report |
-| `sessions.tutorId` missing | The tutor whose `sessionHistory` lists it, else the tutor whose `studentId` equals the legacy `tutorID` string, else `null` (reported) |
+| `sessions.tutorId` | The tutor whose `sessionHistory` lists it, else `null`. Legacy credited sessions only through `sessionHistory` (the leaderboard counted it and the tutor's attendance page listed it), so this keeps every total and every tutor's list the same. A session that names a tutor (its `tutorId`, or a `tutorID` string matching a student ID) but is in no history is reported with that tutor, so the teacher can add it to the history in legacy before the final run |
 | `sessions.tutorFirstName`, `tuteeFirstName`, `subject`, `tutorID`, `sessionPlace`, `tuteeID`, `tuteeGrade` | Dropped after the fallbacks above |
 | `sessions` `createdAt` | The time inside the legacy `_id` (legacy didn't store it) |
 | `tutoringrequests.requestType` | Dropped. Direct requests are counted in the report; they keep their status |
-| `tutoringrequests.preferredPeriod` | A number. Anything else is reported |
+| `tutoringrequests.preferredPeriod` | A number. Anything else is reported and stored as 0 |
 | `tutoringrequests.studentID`, `additionalNotes` | `studentNumber`, `notes` |
 | `tutoringrequests.preferredDate` | The same UTC calendar day at 12:00 UTC |
 | `attendances.date` (midnight UTC−6) | The calendar day it was stored for (date − 6 hours, read in UTC) at 12:00 UTC. Values not at 06:00 UTC are counted in the report |
+| Two `attendances` records for the same day and lunch period once converted | The most recently saved one is kept and the others are dropped (listed with their entry counts). In legacy, saving a day again replaced its record; early versions stored dates at odd times, so a re-save, or the February 2026 import of the paper sheets, made a second one instead |
 | `attendances.tutors[].tutorId` (student ID number) | `studentId`, plus `tutorId` = the `_id` of the tutor with that student ID, or `null` (reported; these entries can't count toward anyone's days missed, which matches legacy, where the counter update found no tutor) |
 | `attendances.tutors[].futureAbsenceDate` | The same UTC calendar day at 12:00 UTC |
 | Mongoose `__v` | Dropped |
@@ -366,7 +385,7 @@ How each person's `users` document is made, mirroring legacy `resolveUser()`:
 
 | Who | Role |
 | --- | --- |
-| An email in legacy `DEVELOPER_EMAILS` (a constant copied into the script) | `developer` |
+| An email passed with `--developer` (legacy's `DEVELOPER_EMAILS`) | `developer` |
 | An active tutor (`isActive !== false`) | That tutor's `role` (`tutor` if missing) |
 | An email in `teachers` | `admin` if `admin` is true, otherwise `teacher` |
 | An inactive tutor with none of the above | The default for their domain |
@@ -395,16 +414,18 @@ The fixture contains at least one of every case the conversion rules handle:
   spaces, or not in the catalog; a day that isn't a weekday; out-of-range grades
 - active, inactive and `isActive`-missing tutors with each legacy role, a teacher record
   for an admin and one for a teacher, one teacher who is also an active tutor with a
-  different role, and an email from the legacy developer list
+  different role, and an address to pass with `--developer` that also has an admin
+  teacher record
 - `sessionHistory` lists with linked sessions, a session with no `tutorId`, the id of a
   deleted session, and one session listed by two tutors; some `pastSessionCount`s
 - sessions that only have the old fields (`tuteeFirstName`, `subject`, a `tutorID`
   string), and a `sessionDate` that isn't at 12:00 UTC
 - requests in every status, direct ones included, with string lunch periods
 - attendance records at midnight CST from before and after the semester start, every
-  status, a future makeup, and an entry whose student ID matches no tutor; days-missed
+  status, a future makeup, an entry whose student ID matches no tutor, and a second
+  record for one day and lunch period, saved earlier at an odd time; days-missed
   counters that agree with the records, except for one tutor whose counter is off (so the
-  migration has to create an adjustment)
+  report must list that tutor's change)
 - `__v`, `tutorLeader`, a `loginSessions` collection and one unused collection
 
 The made-up people have obviously fake district addresses (`zz-fixture-…`), because the
@@ -412,7 +433,9 @@ role rules depend on the domain. Nothing ever emails them: the migration sends n
 
 The script prints what the legacy app would show for the fixture (each tutor's total
 sessions and days missed, and a few dates as legacy formats them), so the migrated result
-can be checked against it. `--with-duplicates` adds two tutors whose emails differ only
+can be checked against it. Migrate it into its own database,
+`peer-tutor-next-dev-migrated`, so the test never empties the shared
+`peer-tutor-next-dev`. `--with-duplicates` adds two tutors whose emails differ only
 in case, to check that the migration refuses to write.
 
 ### Cutover order

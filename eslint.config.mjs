@@ -14,6 +14,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // The Express app, kept for reference until the cutover. It has its own lint config.
     "legacy/**",
+    // Files an editor extension generates locally (not part of the app).
+    ".github/modernize/**",
   ]),
 ]);
 
