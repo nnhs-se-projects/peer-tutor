@@ -1,0 +1,93 @@
+@import 'tailwindcss';
+
+@theme {
+  /*
+    The legacy app loaded Tailwind 3 from a CDN. Tailwind 4's palette is slightly brighter,
+    so the shades the legacy pages use most keep their Tailwind 3 values. (The journal app
+    overrides its blues the same way.)
+  */
+  --color-orange-500: #f97316; /* the navbar */
+  --color-blue-500: #3b82f6; /* most buttons */
+  --color-blue-600: #2563eb;
+  --color-purple-700: #7e22ce; /* the View As button */
+  --color-purple-800: #6b21a8;
+
+  /* Peer tutoring colors, from the legacy CSS. Use them as bg-tutor-orange, text-tutor-navy… */
+  --color-tutor-orange: #ff8800; /* table headers, accents, today's date */
+  --color-tutor-orange-dark: #e65100; /* the login card */
+  --color-tutor-blue: #0d47a1; /* the background gradient, leaderboard names */
+  --color-tutor-navy: #000b24;
+  --color-tutor-sky: #1976d2; /* session and attendance table headers and buttons */
+  --color-tutor-green: #2e7d32; /* spreadsheet export and Add Tutor buttons */
+
+  /* The leaderboard crown (use it as animate-crown-bounce) */
+  --animate-crown-bounce: crown-bounce 1.5s ease-in-out infinite;
+
+  @keyframes crown-bounce {
+    0%,
+    100% {
+      transform: translateY(0) rotate(0deg);
+    }
+    50% {
+      transform: translateY(-10px) rotate(5deg);
+    }
+  }
+
+  @keyframes shimmer {
+    100% {
+      transform: translateX(100%);
+    }
+  }
+}
+
+/*
+  The default border color has changed to `currentcolor` in Tailwind CSS v4,
+  so we've added these compatibility styles to make sure everything still
+  looks the same as it did with Tailwind CSS v3.
+
+  If we ever want to remove these styles, we need to add an explicit border
+  color utility to any element that depends on these defaults.
+*/
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-gray-200, currentcolor);
+  }
+}
+
+@layer components {
+  /* The blue gradient with orange dots behind every page (the root layout applies it) */
+  .tutor-background {
+    background-color: var(--color-tutor-blue);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25'%3E%3Cdefs%3E%3ClinearGradient id='a' x1='0' x2='0' y1='0' y2='1'%3E%3Cstop offset='0' stop-color='%230D47A1'/%3E%3Cstop offset='1' stop-color='%23000B24'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpattern id='b' width='24' height='24' patternUnits='userSpaceOnUse'%3E%3Ccircle fill='%23FF9800' opacity='0.15' cx='12' cy='12' r='12'/%3E%3C/pattern%3E%3Crect width='100%25' height='100%25' fill='url(%23a)'/%3E%3Crect width='100%25' height='100%25' fill='url(%23b)'/%3E%3C/svg%3E");
+    background-size: cover;
+    background-attachment: fixed;
+  }
+
+  /* The orange diagonal lines drawn over it */
+  .tutor-background-lines {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25'%3E%3Cdefs%3E%3Cpattern id='p' width='100' height='100' patternUnits='userSpaceOnUse'%3E%3Cpath fill='none' stroke='%23FF9800' stroke-width='1' opacity='0.3' d='M0 0L100 100M100 0L0 100'/%3E%3C/pattern%3E%3C/defs%3E%3Crect width='100%25' height='100%25' fill='url(%23p)'/%3E%3C/svg%3E");
+  }
+}
+
+input[type='number'] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+input[type='number']::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+input[type='number']::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}

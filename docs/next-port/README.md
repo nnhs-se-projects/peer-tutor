@@ -17,11 +17,11 @@ the same way.
 ## Status
 
 Planning is done (2026-12-21), and hosting follows the `server-admin` plan for the new
-servers (2026-12-23). The port has not started.
+servers (2026-12-23). Phase 0 is in review.
 
 | Phase | PR | Status |
 | --- | --- | --- |
-| 0. Scaffold the Next.js app, move Express to `legacy/` | | not started |
+| 0. Scaffold the Next.js app, move Express to `legacy/` | [#38](https://github.com/nnhs-se-projects/peer-tutor/pull/38) | in review |
 | 1. Data layer, seed route, migration script | | not started |
 | 2. Auth, roles, View As, layout and navbar | | not started |
 | 3. Students and tutors: leaderboard, find a tutor, requests, sessions, expertise, my attendance | | not started |

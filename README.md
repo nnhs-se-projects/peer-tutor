@@ -1,5 +1,12 @@
 # Peer Tutoring App
 
+> **Port in progress.** This app is being rebuilt with Next.js, following the
+> se-ec-journal-app-next lessons. See [docs/next-port/](docs/next-port/README.md) for the
+> plan and its status. Until the cutover, the Express app described below lives in
+> [`legacy/`](legacy/), and the paths below are relative to it: run it with
+> `cd legacy && npm install && npm start` (Node 24 or older: one of its dependencies
+> crashes on Node 25+).
+
 ## Overview
 
 Peer Tutoring App is a role-based tutoring platform for students, tutors, tutor leaders, teachers, and admins. Users sign in with their District 203 Google account and are routed to role-specific dashboards. Tutors submit expertise and session forms, view session history and attendance profiles, and tutor leaders can take attendance for each lunch period. Teachers can browse tutor and session tables. Students can browse tutors by subject/class and submit tutoring requests.
@@ -14,7 +21,7 @@ External services and tools needed to run the full platform:
 
 - **Node.js 20+ and npm** (see Toolchain Setup doc below)
 - **MongoDB** (local or hosted Atlas instance)
-- **Google Sign-In** client configured in Google Cloud (see [OAUTH_SETUP.md](OAUTH_SETUP.md))
+- **Google Sign-In** client configured in Google Cloud (see [OAUTH_SETUP.md](legacy/OAUTH_SETUP.md))
 - **Gmail SMTP** (optional, for automated tutoring-request emails)
 
 Toolchain Setup: https://docs.google.com/document/d/1wvdn-MVotuBM6wehNdPpbbOFMzmKLPxFzErH8-mkP1s/preview?tab=t.0
@@ -39,7 +46,7 @@ MongoDB Compass (optional): https://www.mongodb.com/try/download/compass
 
    - `npm run dev` (restarts when files change) or `npm start`
 
-4. Open the site at `http://localhost:8082` (or the `PORT` you set). The address must be listed as an authorized JavaScript origin for the Google client, see [OAUTH_SETUP.md](OAUTH_SETUP.md).
+4. Open the site at `http://localhost:8082` (or the `PORT` you set). The address must be listed as an authorized JavaScript origin for the Google client, see [OAUTH_SETUP.md](legacy/OAUTH_SETUP.md).
 
 Expected result: Google Sign-In appears, then the user lands on the role-specific homepage. Only `@naperville203.org` and `@stu.naperville203.org` accounts can sign in.
 
@@ -165,7 +172,7 @@ These files in `server/model/` supply dropdowns and course lists used in forms a
 
 ## Maintenance Scripts
 
-Run these from the project root with `node scripts/<name>.js`. They use `MONGO_URI` from `.env`. Student data they read lives in `scripts/data/`, which is not committed; see [scripts/data/README.md](scripts/data/README.md).
+Run these from the project root with `node scripts/<name>.js`. They use `MONGO_URI` from `.env`. Student data they read lives in `scripts/data/`, which is not committed; see [scripts/data/README.md](legacy/scripts/data/README.md).
 
 - `import-tutors.js` — import tutors and attendance from the period CSVs. Never changes existing roles.
 - `import-from-csv.js` — import tutor expertise (classes and days) and attendance from exported sheets.
