@@ -226,7 +226,8 @@ when no lunch period's attendance is in progress.
 1. **Merge `next-port` into `main`.** In the same PR, change the branch line in
    `.github/workflows/build.yml` back to `branches: [main]`. When the build is green, note
    its number on the Releases page (`build-N`). About five minutes later, the test site
-   runs it.
+   runs it. In the repo's rulesets, change the Build rule's target from `next-port` to
+   `main`.
 2. **Stop the legacy app.** First, write down the legacy leaderboard's top 3 and the
    days missed of five tutors from its tutor table. Then, on `se-prod`:
 
