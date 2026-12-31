@@ -156,6 +156,8 @@ What it relies on here:
   checklists of phases 3–5.
 - **The merge of `next-port` into `main`,** with `.github/workflows/build.yml` changed
   back to `branches: [main]` in the same PR, and the Build rule's target moved to `main`.
+  Use **Create a merge commit**, not squash, so the phase commits stay in `main`'s
+  history: the status table in [README.md](README.md#status) links to them.
 - **`scripts/migrate-from-legacy.ts`** on `se-prod`, from `test` into `peer-tutor`, with
   the `--semester-start` date and `--developer`. Its verification must show 0 mismatches.
 - **Reconciling days missed.** The migration report lists every tutor whose days missed
