@@ -17,14 +17,16 @@ the same way.
 ## Status
 
 Planning is done (2026-12-21), and hosting follows the `server-admin` plan for the new
-servers (2026-12-23). Phases 0–5 are merged: every page is built. Phase 6 (cutover) waits for se-dev, a
-redirect option in `server-admin`, and the teacher's decision.
+servers (2026-12-23). Phases 0–5 are merged: every page is built. `se-dev` is built (2026-12-30), so the test
+site can be set up ([part 1 of `server-admin`'s peer-tutor-move.md](https://github.com/NNHSComputerScience/server-admin/blob/main/docs/peer-tutor-move.md)). Phase 6
+(cutover) waits for `se-prod`, a redirect option in `server-admin`, and the teacher's
+decision.
 
 | Phase | PR | Status |
 | --- | --- | --- |
 | 0. Scaffold the Next.js app, move Express to `legacy/` | [#38](https://github.com/nnhs-se-projects/peer-tutor/pull/38) | merged |
 | 1. Data layer, seed route, migration script | [#39](https://github.com/nnhs-se-projects/peer-tutor/pull/39) | merged |
-| 2. Auth, roles, View As, layout and navbar | [#40](https://github.com/nnhs-se-projects/peer-tutor/pull/40) | merged; the test site waits for se-dev |
+| 2. Auth, roles, View As, layout and navbar | [#40](https://github.com/nnhs-se-projects/peer-tutor/pull/40) | merged; the test site can be set up now |
 | 3. Students and tutors: leaderboard, find a tutor, requests, sessions, expertise, my attendance | [#41](https://github.com/nnhs-se-projects/peer-tutor/pull/41) | merged |
 | 4. Leads: take attendance, notifications, admin attendance | [#42](https://github.com/nnhs-se-projects/peer-tutor/pull/42) | merged |
 | 5. Teachers and admins: tables, tutors, user roles, admin home | [#43](https://github.com/nnhs-se-projects/peer-tutor/pull/43) | merged |
@@ -56,7 +58,7 @@ legacy data. See [data-model.md](data-model.md#migration-script-scriptsmigrate-f
 | Topic | Decision |
 | --- | --- |
 | Who does the port | Claude, one phase per PR. Each PR goes into a long-lived `next-port` branch and the teacher reviews it. Students' feature branches also start from `next-port` and their PRs go into it. `next-port` merges into `main` at cutover (phase 6). |
-| Legacy changes during the port | Fixes to the live app (for example, a new teacher in `courses.json`) still go to `main`, and a teacher installs them on `se-prod` with `deploy peer-tutor-legacy`. After each one, merge `main` into `next-port`: git follows the move into `legacy/`. Then make the same change in the new app in that same PR. |
+| Legacy changes during the port | Fixes to the live app (for example, a new teacher in `courses.json`) still go to `main`, and a teacher installs them on the legacy app's server: the old development server until it moves, then `se-prod` with `deploy peer-tutor-legacy`. After each one, merge `main` into `next-port`: git follows the move into `legacy/`. Then make the same change in the new app in that same PR. |
 | Stack | The journal app's versions: `next` 16.2, `react` 19.2, TypeScript 5, Tailwind 4, `next-auth` 5 beta (Google), the `mongodb` 7 native driver, `zod` 3, `clsx`, `@heroicons/react`, `use-debounce`. Two packages are added: `nodemailer` (email) and `exceljs` (spreadsheet export, loaded only when someone exports). `tsx` is a dev dependency for running scripts. |
 | Database access | The native `mongodb` driver, written in the journal app's style (typed collections, `fetchX()` functions, `toX()` converters). **No Mongoose.** This is the same choice and the same reasons as the school store: Mongoose would be a second data-access style for students to learn, and its documents can't be passed to client components without `.lean()` and conversion. |
 | Existing data | Kept. The new schema is cleaner: a `users` collection holds every role, attendance links tutors by `_id`, every calendar date follows one rule, and days missed and session counts are computed from the records instead of kept as counters. A migration script copies the legacy database into a **new** database and never writes to the legacy one, so rollback is always possible. See [data-model.md](data-model.md). |
@@ -66,7 +68,7 @@ legacy data. See [data-model.md](data-model.md#migration-script-scriptsmigrate-f
 | Tables | **Every current table feature is kept:** sort by column, search within a column, and export to `.txt` and `.xlsx`. One shared client component, `DataTable`, does this for all of them. |
 | New tutors | For now, admins add tutors in the app (Add Tutor), as today. The CSV import scripts are not ported. A CSV upload page for admins is planned as a feature for the new team. |
 | Tests | No automated tests, to match the lessons. Each phase ends with a manual acceptance checklist in [phases.md](phases.md). |
-| Hosting | The new AWS servers from the `server-admin` repo. GitHub builds the app; the servers only download and run builds. Until cutover, the legacy app serves `peertutordev.nnhsse.org` from `se-prod`, and the test site (`peertutornextdev.nnhsse.org`, on `se-dev`) installs every merge with placeholder data. From cutover, the new app serves `peertutor.nnhsse.org` from `se-prod`, where a teacher installs each build by hand after it has been tried on the test site. MongoDB Atlas holds the databases, and each developer has their own development database of placeholder data. See [deployment.md](deployment.md). |
+| Hosting | The new AWS servers from the `server-admin` repo. GitHub builds the app; the servers only download and run builds. Until cutover, the legacy app serves `peertutordev.nnhsse.org`, from the old development server and then from `se-prod`, and the test site (`peertutornextdev.nnhsse.org`, on `se-dev`) installs every merge with placeholder data. From cutover, the new app serves `peertutor.nnhsse.org` from `se-prod`, where a teacher installs each build by hand after it has been tried on the test site. MongoDB Atlas holds the databases, and each developer has their own development database of placeholder data. See [deployment.md](deployment.md). |
 | Email in development | Email is written to the console unless `EMAIL_MODE=send`. Development databases hold placeholder people with `@example.com` addresses, and a real-data rehearsal still never emails real tutors or students. |
 
 ## How to use these docs
@@ -81,8 +83,9 @@ legacy data. See [data-model.md](data-model.md#migration-script-scriptsmigrate-f
    and counting rules, and the migration script spec.
 4. [phases.md](phases.md): the order of work, the tasks and files in each phase, and the
    "done when" checklists.
-5. [deployment.md](deployment.md): the servers, the test site, how builds get there, and
-   the cutover runbook.
+5. [deployment.md](deployment.md): the servers, how builds get there, and what the server
+   steps rely on. The steps themselves (the test site and the cutover) are in
+   `server-admin`'s [peer-tutor-move.md](https://github.com/NNHSComputerScience/server-admin/blob/main/docs/peer-tutor-move.md).
 
 ### Workflow for each phase
 

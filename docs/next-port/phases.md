@@ -456,7 +456,8 @@ rehearsal data, as in phase 3):
 on the migrated data, and the legacy code is gone. **When:** the teacher decides, based
 on the new team's progress.
 
-The commands are in [deployment.md](deployment.md#cutover-phase-6). In outline:
+The commands are in part 3 of `server-admin`'s [peer-tutor-move.md](https://github.com/NNHSComputerScience/server-admin/blob/main/docs/peer-tutor-move.md), and what
+they rely on here is in [deployment.md](deployment.md#cutover-phase-6). In outline:
 
 1. **Days before:** a DNS record and a `server-admin` config for `peertutor.nnhsse.org`,
    then a rehearsal on `se-prod` against a fresh real-data copy in
