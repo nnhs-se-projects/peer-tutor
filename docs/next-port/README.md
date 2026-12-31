@@ -22,15 +22,19 @@ site can be set up ([part 1 of `server-admin`'s peer-tutor-move.md](https://gith
 (cutover) waits for `se-prod`, a redirect option in `server-admin`, and the teacher's
 decision.
 
-| Phase | PR | Status |
+| Phase | Merged as | Status |
 | --- | --- | --- |
-| 0. Scaffold the Next.js app, move Express to `legacy/` | [#38](https://github.com/nnhs-se-projects/peer-tutor/pull/38) | merged |
-| 1. Data layer, seed route, migration script | [#39](https://github.com/nnhs-se-projects/peer-tutor/pull/39) | merged |
-| 2. Auth, roles, View As, layout and navbar | [#40](https://github.com/nnhs-se-projects/peer-tutor/pull/40) | merged; the test site can be set up now |
-| 3. Students and tutors: leaderboard, find a tutor, requests, sessions, expertise, my attendance | [#41](https://github.com/nnhs-se-projects/peer-tutor/pull/41) | merged |
-| 4. Leads: take attendance, notifications, admin attendance | [#42](https://github.com/nnhs-se-projects/peer-tutor/pull/42) | merged |
-| 5. Teachers and admins: tables, tutors, user roles, admin home | [#43](https://github.com/nnhs-se-projects/peer-tutor/pull/43) | merged |
+| 0. Scaffold the Next.js app, move Express to `legacy/` | [`717bd8c`](https://github.com/nnhs-se-projects/peer-tutor/commit/717bd8cd118cbdb3d4282e836d37964d8bd5e842) | merged |
+| 1. Data layer, seed route, migration script | [`4c6b4f0`](https://github.com/nnhs-se-projects/peer-tutor/commit/4c6b4f06d763094ee40a73d37194047597e8c6e8) | merged |
+| 2. Auth, roles, View As, layout and navbar | [`e43be30`](https://github.com/nnhs-se-projects/peer-tutor/commit/e43be30c724f96bda4e449f854ce1ee0dc904ecf) | merged; the test site can be set up now |
+| 3. Students and tutors: leaderboard, find a tutor, requests, sessions, expertise, my attendance | [`5849da9`](https://github.com/nnhs-se-projects/peer-tutor/commit/5849da90b5890681526fed9dd29aace2c0259d41) | merged |
+| 4. Leads: take attendance, notifications, admin attendance | [`806cd0c`](https://github.com/nnhs-se-projects/peer-tutor/commit/806cd0c7e99c78bdd86d0060c8129e345be767c1) | merged |
+| 5. Teachers and admins: tables, tutors, user roles, admin home | [`9d2bdbf`](https://github.com/nnhs-se-projects/peer-tutor/commit/9d2bdbf544f5780d3937e53bbdb5cccc281dd082) | merged |
 | 6. Cutover to `peertutor.nnhsse.org` and cleanup | | not started |
+
+Each merged phase links to its squash commit on `next-port`. The pull requests they came
+from were in the repo before it was replaced with a cleaned-up copy in December 2026, so
+they no longer exist; the `(#38)` to `(#45)` in the commit subjects refer to them.
 
 The details for each phase are in [phases.md](phases.md).
 
